@@ -34,6 +34,9 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+              <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
               <application
                   android:label="Canais TV"
                   android:icon="@mipmap/ic_launcher"
@@ -49,7 +52,9 @@ jobs:
                   <activity
                       android:name=".PlayerActivity"
                       android:exported="false"
+                      android:supportsPictureInPicture="true"
                       android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
+                  <receiver android:name=".GameReceiver" android:exported="false" />
               </application>
           </manifest>
           EOF
@@ -139,6 +144,7 @@ jobs:
               val title: String,
               val sortKey: String,
               val channels: List<String>,
+              val startMillis: Long,
           )
 
           object Store {
@@ -264,12 +270,14 @@ jobs:
                                   val iso = e.optString("date")
                                   var day = ""
                                   var time = ""
+                                  var start = 0L
                                   try {
                                       val z = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(java.time.ZoneId.systemDefault())
+                                      start = z.toInstant().toEpochMilli()
                                       day = dayLabel(z)
                                       time = z.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
                                   } catch (x: Exception) { }
-                                  out.add(TodayItem(state == "in", day, time, title, iso, names.toList()))
+                                  out.add(TodayItem(state == "in", day, time, title, iso, names.toList(), start))
                               }
                           } catch (x: Exception) { /* sem internet ou API mudou: ignora */ }
                       }
@@ -279,20 +287,91 @@ jobs:
                   }.start()
               }
 
+              // ---------- Favoritos, último canal e categorias ----------
+              fun favorites(c: Context): MutableSet<String> =
+                  HashSet(prefs(c).getStringSet("fav", emptySet()) ?: emptySet())
+
+              fun toggleFav(c: Context, ch: Channel) {
+                  val s = favorites(c)
+                  if (!s.remove(ch.url)) s.add(ch.url)
+                  prefs(c).edit().putStringSet("fav", s).apply()
+              }
+
+              fun isFav(c: Context, ch: Channel) = favorites(c).contains(ch.url)
+
+              fun lastIndex(c: Context) = prefs(c).getInt("last", -1)
+              fun setLast(c: Context, i: Int) = prefs(c).edit().putInt("last", i).apply()
+
+              fun category(ch: Channel): String {
+                  val n = ch.name.lowercase()
+                  return when {
+                      n.startsWith("espn") -> "ESPN"
+                      n.startsWith("max") -> "Max"
+                      n.startsWith("disney") -> "Disney+"
+                      n.startsWith("premiere") -> "Premiere"
+                      n.startsWith("sportv") -> "SporTV"
+                      n.startsWith("caz") -> "CazéTV"
+                      n.startsWith("ufc") || n.startsWith("combate") -> "Lutas"
+                      n.startsWith("paramount") -> "Paramount+"
+                      else -> "Outros"
+                  }
+              }
+
+              fun rokuIp(c: Context): String = prefs(c).getString("roku", "") ?: ""
+              fun setRokuIp(c: Context, ip: String) = prefs(c).edit().putString("roku", ip).apply()
+
               fun adblock(c: Context) = prefs(c).getBoolean("adblock", true)
               fun setAdblock(c: Context, v: Boolean) = prefs(c).edit().putBoolean("adblock", v).apply()
+          }
+          EOF
+          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/GameReceiver.kt")"
+          cat > "app/src/main/java/com/canais/tv/GameReceiver.kt" <<'EOF'
+          package com.canais.tv
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+
+          class GameReceiver : BroadcastReceiver() {
+              override fun onReceive(ctx: Context, i: Intent) {
+                  val nm = ctx.getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(
+                      NotificationChannel("jogos", "Lembretes de jogos", NotificationManager.IMPORTANCE_HIGH)
+                  )
+                  val open = PendingIntent.getActivity(
+                      ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val n = Notification.Builder(ctx, "jogos")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentTitle(i.getStringExtra("title") ?: "Jogo")
+                      .setContentText(i.getStringExtra("text") ?: "")
+                      .setContentIntent(open)
+                      .setAutoCancel(true)
+                      .build()
+                  nm.notify(i.getIntExtra("id", 1), n)
+              }
           }
           EOF
           mkdir -p "$(dirname "app/src/main/java/com/canais/tv/MainActivity.kt")"
           cat > "app/src/main/java/com/canais/tv/MainActivity.kt" <<'EOF'
           package com.canais.tv
 
+          import android.Manifest
           import android.app.Activity
+          import android.app.AlarmManager
+          import android.app.AlertDialog
+          import android.app.PendingIntent
           import android.content.Intent
+          import android.content.pm.PackageManager
           import android.graphics.Color
           import android.graphics.Typeface
           import android.graphics.drawable.ColorDrawable
           import android.graphics.drawable.GradientDrawable
+          import android.os.Build
           import android.os.Bundle
           import android.text.Editable
           import android.text.TextWatcher
@@ -307,11 +386,20 @@ jobs:
               private lateinit var adapter: ArrayAdapter<Channel>
               private lateinit var todayRow: LinearLayout
               private lateinit var todayBox: LinearLayout
+              private lateinit var resume: TextView
+              private val chipViews = LinkedHashMap<String, TextView>()
+              private var query = ""
+              private var chip = "Todos"
 
               private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
 
               private fun open(ch: Channel) {
                   startActivity(Intent(this, PlayerActivity::class.java).putExtra("index", all.indexOf(ch)))
+              }
+
+              private fun round(color: String, r: Int) = GradientDrawable().apply {
+                  setColor(Color.parseColor(color))
+                  cornerRadius = px(r).toFloat()
               }
 
               // Selo colorido de cada canal: texto, cor de fundo e cor do texto
@@ -337,7 +425,6 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   all = Store.load(this)
-                  shown.addAll(all)
 
                   val root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
@@ -362,7 +449,7 @@ jobs:
                   })
                   root.addView(header)
 
-                  // Pesquisa de canais
+                  // Pesquisa
                   val search = EditText(this).apply {
                       hint = "🔍 Pesquisar canais"
                       setHintTextColor(Color.GRAY)
@@ -370,19 +457,54 @@ jobs:
                       textSize = 16f
                       isSingleLine = true
                       setPadding(px(18), px(12), px(18), px(12))
-                      background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#1E1E1E"))
-                          cornerRadius = px(24).toFloat()
-                      }
+                      background = round("#1E1E1E", 24)
                   }
                   root.addView(search, LinearLayout.LayoutParams(-1, -2).apply {
                       setMargins(px(16), px(4), px(16), px(10))
                   })
 
-                  // Faixa de jogos de hoje
+                  // Continuar assistindo
+                  resume = TextView(this).apply {
+                      textSize = 15f
+                      setTextColor(Color.WHITE)
+                      setPadding(px(18), px(12), px(18), px(12))
+                      background = round("#2A1215", 14)
+                      visibility = View.GONE
+                      setOnClickListener {
+                          val i = Store.lastIndex(this@MainActivity)
+                          if (i in all.indices) open(all[i])
+                      }
+                  }
+                  root.addView(resume, LinearLayout.LayoutParams(-1, -2).apply {
+                      setMargins(px(16), 0, px(16), px(10))
+                  })
+
+                  // Categorias
+                  val chipRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(px(16), 0, px(16), px(10))
+                  }
+                  val chipNames = listOf("Todos", "⭐ Favoritos", "ESPN", "Max", "Disney+", "Premiere", "SporTV", "CazéTV", "Lutas", "Paramount+")
+                  for (name in chipNames) {
+                      val tv = TextView(this).apply {
+                          text = name
+                          textSize = 14f
+                          setPadding(px(14), px(8), px(14), px(8))
+                          setOnClickListener { chip = name; styleChips(); refilter() }
+                      }
+                      chipViews[name] = tv
+                      chipRow.addView(tv, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, px(8), 0) })
+                  }
+                  root.addView(HorizontalScrollView(this).apply {
+                      isHorizontalScrollBarEnabled = false
+                      addView(chipRow)
+                  })
+                  styleChips()
+
+                  // Jogos de hoje
                   todayBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   todayBox.addView(TextView(this).apply {
-                      text = "Jogos de hoje"
+                      text = "Jogos de hoje · toque para abrir o canal ou criar lembrete"
                       textSize = 13f
                       setTextColor(Color.GRAY)
                       setPadding(px(20), 0, px(20), px(6))
@@ -398,6 +520,7 @@ jobs:
                   root.addView(todayBox)
                   refreshToday()
 
+                  // Lista de canais
                   val list = ListView(this).apply {
                       divider = ColorDrawable(Color.TRANSPARENT)
                       dividerHeight = px(10)
@@ -408,14 +531,12 @@ jobs:
                       override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                           val c = getItem(position)!!
                           val g = Store.gamesFor(c).firstOrNull()
+                          val fav = Store.isFav(this@MainActivity, c)
                           val row = LinearLayout(this@MainActivity).apply {
                               orientation = LinearLayout.HORIZONTAL
                               gravity = Gravity.CENTER_VERTICAL
-                              setPadding(px(14), px(12), px(14), px(12))
-                              background = GradientDrawable().apply {
-                                  setColor(Color.parseColor("#1E1E1E"))
-                                  cornerRadius = px(14).toFloat()
-                              }
+                              setPadding(px(14), px(12), px(8), px(12))
+                              background = round("#1E1E1E", 14)
                           }
                           val (label, bg, fg) = badge(c.name)
                           row.addView(TextView(this@MainActivity).apply {
@@ -455,33 +576,78 @@ jobs:
                               setPadding(0, px(4), 0, 0)
                           })
                           row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                          row.addView(TextView(this@MainActivity).apply {
+                              text = if (fav) "★" else "☆"
+                              textSize = 26f
+                              setTextColor(if (fav) Color.parseColor("#FFC107") else Color.GRAY)
+                              setPadding(px(12), px(6), px(8), px(6))
+                              setOnClickListener {
+                                  Store.toggleFav(this@MainActivity, c)
+                                  refilter()
+                              }
+                          })
                           return row
                       }
                   }
                   list.adapter = adapter
                   list.setOnItemClickListener { _, _, pos, _ -> open(shown[pos]) }
+                  val empty = TextView(this).apply {
+                      text = "Nenhum canal encontrado"
+                      setTextColor(Color.GRAY)
+                      gravity = Gravity.CENTER
+                  }
                   root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+                  root.addView(empty, LinearLayout.LayoutParams(-1, 0, 1f))
+                  list.emptyView = empty
 
                   search.addTextChangedListener(object : TextWatcher {
                       override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
                       override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                      override fun afterTextChanged(s: Editable?) { applyFilter(s?.toString() ?: "") }
+                      override fun afterTextChanged(s: Editable?) {
+                          query = s?.toString() ?: ""
+                          refilter()
+                      }
                   })
 
+                  refilter()
                   setContentView(root)
               }
 
-              private fun applyFilter(q: String) {
-                  val n = Store.norm(q)
+              private fun styleChips() {
+                  for ((n, tv) in chipViews) {
+                      val sel = n == chip
+                      tv.setTextColor(if (sel) Color.WHITE else Color.parseColor("#BBBBBB"))
+                      tv.background = round(if (sel) "#E50914" else "#1E1E1E", 20)
+                  }
+              }
+
+              // pesquisa + categoria; favoritos sempre no topo
+              private fun refilter() {
+                  val n = Store.norm(query)
+                  val favs = Store.favorites(this)
                   shown.clear()
-                  shown.addAll(if (n.isEmpty()) all else all.filter { Store.norm(it.name).contains(n) })
+                  shown.addAll(
+                      all.filter { ch ->
+                          (n.isEmpty() || Store.norm(ch.name).contains(n)) && when (chip) {
+                              "Todos" -> true
+                              "⭐ Favoritos" -> favs.contains(ch.url)
+                              else -> Store.category(ch) == chip
+                          }
+                      }.sortedByDescending { favs.contains(it.url) }
+                  )
                   adapter.notifyDataSetChanged()
-                  todayBox.visibility = if (n.isEmpty()) View.VISIBLE else View.GONE
+                  val browsing = n.isEmpty() && chip == "Todos"
+                  todayBox.visibility = if (browsing) View.VISIBLE else View.GONE
+                  val last = Store.lastIndex(this)
+                  if (last in all.indices && browsing) {
+                      resume.text = "▶  Continuar: " + all[last].name
+                      resume.visibility = View.VISIBLE
+                  } else resume.visibility = View.GONE
               }
 
               override fun onResume() {
                   super.onResume()
-                  adapter.notifyDataSetChanged()
+                  refilter()
                   Store.fetchToday {
                       runOnUiThread {
                           refreshToday()
@@ -506,10 +672,8 @@ jobs:
                       val card = LinearLayout(this).apply {
                           orientation = LinearLayout.VERTICAL
                           setPadding(px(14), px(10), px(14), px(10))
-                          background = GradientDrawable().apply {
-                              setColor(Color.parseColor("#1E1E1E"))
-                              cornerRadius = px(12).toFloat()
-                          }
+                          background = round("#1E1E1E", 12)
+                          setOnClickListener { gameMenu(g) }
                       }
                       card.addView(TextView(this).apply {
                           text = if (g.live) "🔴 AO VIVO" else "${g.day} · ${g.time}"
@@ -530,11 +694,47 @@ jobs:
                           setTextColor(if (g.channels.isEmpty()) Color.GRAY else Color.parseColor("#7CC4FF"))
                           setPadding(0, px(4), 0, 0)
                       })
-                      // toca no jogo: abre o canal correspondente, se existir na lista
-                      val ch = all.firstOrNull { Store.matches(g, it) }
-                      if (ch != null) card.setOnClickListener { open(ch) }
                       todayRow.addView(card, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, px(8), 0) })
                   }
+              }
+
+              // toque em um jogo: abrir o canal ou criar lembrete
+              private fun gameMenu(g: TodayItem) {
+                  val ch = all.firstOrNull { Store.matches(g, it) }
+                  val opts = ArrayList<String>()
+                  if (ch != null) opts.add("▶ Abrir " + ch.name)
+                  if (!g.live && g.startMillis > 0) opts.add("🔔 Lembrar 10 min antes")
+                  if (opts.isEmpty()) {
+                      Toast.makeText(this, "Canal deste jogo não identificado", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  AlertDialog.Builder(this)
+                      .setTitle(g.title)
+                      .setItems(opts.toTypedArray()) { _, w ->
+                          if (opts[w].startsWith("▶") && ch != null) open(ch) else remind(g)
+                      }
+                      .show()
+              }
+
+              private fun remind(g: TodayItem) {
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+
+                  val at = g.startMillis - 10 * 60 * 1000
+                  if (at <= System.currentTimeMillis()) {
+                      Toast.makeText(this, "O jogo começa em menos de 10 minutos", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val id = (g.title + g.startMillis).hashCode()
+                  val chText = if (g.channels.isEmpty()) "" else " · " + g.channels.joinToString(", ")
+                  val i = Intent(this, GameReceiver::class.java)
+                      .putExtra("title", "⚽ " + g.title)
+                      .putExtra("text", "Começa em 10 minutos" + chText)
+                      .putExtra("id", id)
+                  val pi = PendingIntent.getBroadcast(this, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                  Toast.makeText(this, "Lembrete criado ✔", Toast.LENGTH_SHORT).show()
               }
           }
           EOF
@@ -544,12 +744,21 @@ jobs:
 
           import android.annotation.SuppressLint
           import android.app.Activity
+          import android.app.AlertDialog
+          import android.app.PictureInPictureParams
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Intent
           import android.content.pm.ActivityInfo
+          import android.content.res.Configuration
           import android.graphics.Bitmap
           import android.graphics.Color
           import android.net.Uri
           import android.os.Bundle
           import android.os.Message
+          import android.provider.Settings
+          import android.text.InputType
+          import android.util.Rational
           import android.view.Gravity
           import android.view.View
           import android.view.ViewGroup
@@ -558,9 +767,11 @@ jobs:
           import android.view.WindowManager
           import android.webkit.*
           import android.widget.Button
+          import android.widget.EditText
           import android.widget.FrameLayout
           import android.widget.LinearLayout
           import android.widget.TextView
+          import android.widget.Toast
           import java.io.ByteArrayInputStream
 
           class PlayerActivity : Activity() {
@@ -572,8 +783,13 @@ jobs:
               private var index = 0
               private var host = ""
               private var adOn = true
+              private var cinema = false
+              private var skipPip = false
+              @Volatile private var lastStream: String? = null
               private var customView: View? = null
               private var customCb: WebChromeClient.CustomViewCallback? = null
+
+              private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
 
               @SuppressLint("SetJavaScriptEnabled")
               override fun onCreate(savedInstanceState: Bundle?) {
@@ -600,16 +816,22 @@ jobs:
                   }
                   fun btn(t: String, f: () -> Unit) = Button(this).apply {
                       text = t
+                      minWidth = 0
+                      minimumWidth = 0
+                      setPadding(px(9), 0, px(9), 0)
                       setOnClickListener { f() }
                   }
                   titleTv = TextView(this).apply {
                       setTextColor(Color.WHITE)
                       gravity = Gravity.CENTER
-                      textSize = 14f
+                      textSize = 13f
                   }
                   bar.addView(btn("◀") { loadChannel(index - 1) })
                   bar.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
                   bar.addView(btn("⟳") { web.reload() })
+                  bar.addView(btn("⛶") { setCinema(true) })
+                  bar.addView(btn("PiP") { enterPip() })
+                  bar.addView(btn("📡") { castMenu() })
                   bar.addView(btn("▶") { loadChannel(index + 1) })
                   root.addView(bar, LinearLayout.LayoutParams(-1, -2))
                   setContentView(root)
@@ -643,9 +865,12 @@ jobs:
                       }
 
                       override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                          return if (adOn && AdBlock.isAd(r.url))
-                              WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                          else null
+                          if (adOn && AdBlock.isAd(r.url))
+                              return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                          // captura o link m3u8 do vídeo para enviar à TV
+                          val us = r.url.toString()
+                          if (us.contains(".m3u8", ignoreCase = true)) lastStream = us
+                          return null
                       }
 
                       override fun onPageStarted(v: WebView, u: String?, f: Bitmap?) {
@@ -654,6 +879,17 @@ jobs:
 
                       override fun onPageFinished(v: WebView, u: String?) {
                           if (adOn) v.evaluateJavascript(AdBlock.SCRIPT, null)
+                      }
+
+                      // Sem internet ou canal fora do ar: tela com botão para tentar de novo
+                      override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+                          if (!r.isForMainFrame) return
+                          val u = channels[index].url
+                          val html = "<html><body style='background:#000;color:#fff;font-family:sans-serif;" +
+                              "text-align:center;padding-top:30vh'><h2>Sem conexão com o canal</h2><p>" +
+                              "<a style='color:#fff;background:#E50914;padding:14px 26px;border-radius:10px;" +
+                              "text-decoration:none' href='" + u + "'>Tentar de novo</a></p></body></html>"
+                          v.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
                       }
                   }
 
@@ -692,6 +928,8 @@ jobs:
                   index = (i + channels.size) % channels.size
                   val c = channels[index]
                   host = Uri.parse(c.url).host ?: ""
+                  Store.setLast(this, index)
+                  lastStream = null
                   updateTitle()
                   web.loadUrl(c.url)
               }
@@ -706,30 +944,227 @@ jobs:
                   }
               }
 
+              // Modo cinema: esconde barras, gira para paisagem
+              private fun setCinema(on: Boolean) {
+                  cinema = on
+                  bar.visibility = if (on) View.GONE else View.VISIBLE
+                  setFullscreen(on)
+                  requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                  else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+              }
+
               private fun exitFullscreen() {
                   customView?.let { area.removeView(it) }
                   customView = null
                   customCb?.onCustomViewHidden(); customCb = null
                   web.visibility = View.VISIBLE
                   bar.visibility = View.VISIBLE
+                  cinema = false
                   setFullscreen(false)
                   requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+              }
+
+              // Picture-in-Picture: janelinha flutuante
+              private fun enterPip() {
+                  try {
+                      enterPictureInPictureMode(
+                          PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                      )
+                  } catch (e: Exception) { }
+              }
+
+              override fun onUserLeaveHint() {
+                  super.onUserLeaveHint()
+                  if (!skipPip) enterPip()
+              }
+
+              private fun castMenu() {
+                  val opts = arrayOf(
+                      "📡 Roku: enviar o vídeo (m3u8)",
+                      "📋 Copiar link m3u8",
+                      "📺 Samsung / Chromecast: espelhar tela",
+                      "⚙ Roku: informar o IP"
+                  )
+                  AlertDialog.Builder(this)
+                      .setTitle("Transmitir para a TV")
+                      .setItems(opts) { _, w ->
+                          when (w) {
+                              0 -> sendToRoku()
+                              1 -> copyStream()
+                              2 -> mirrorDialog()
+                              else -> askIp(lastStream)
+                          }
+                      }
+                      .show()
+              }
+
+              private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+              private fun copyStream() {
+                  val u = lastStream
+                  if (u == null) { toast("Espere o vídeo começar a tocar para capturar o link"); return }
+                  (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                      .setPrimaryClip(ClipData.newPlainText("m3u8", u))
+                  toast("Link m3u8 copiado ✔")
+              }
+
+              private fun sendToRoku() {
+                  val url = lastStream
+                  if (url == null) { toast("Espere o vídeo começar a tocar para capturar o link"); return }
+                  val saved = Store.rokuIp(this)
+                  if (saved.isNotEmpty()) { push(saved, url); return }
+                  toast("Procurando Roku na rede…")
+                  Thread {
+                      val ip = Roku.discover(this)
+                      runOnUiThread {
+                          if (ip != null) { Store.setRokuIp(this, ip); push(ip, url) } else askIp(url)
+                      }
+                  }.start()
+              }
+
+              private fun push(ip: String, url: String) {
+                  val name = channels[index].name
+                  Thread {
+                      val ok = try { Roku.play(ip, url, name); true } catch (e: Exception) { false }
+                      runOnUiThread {
+                          if (ok) toast("Enviado para a Roku ✔")
+                          else {
+                              Store.setRokuIp(this, "")
+                              toast("Não consegui falar com a Roku ($ip). Confira o IP e o Wi-Fi.")
+                              askIp(url)
+                          }
+                      }
+                  }.start()
+              }
+
+              private fun askIp(url: String?) {
+                  val et = EditText(this).apply {
+                      hint = "Ex: 192.168.0.15"
+                      inputType = InputType.TYPE_CLASS_TEXT
+                      setText(Store.rokuIp(this@PlayerActivity))
+                  }
+                  val box = LinearLayout(this).apply {
+                      setPadding(px(24), px(8), px(24), 0)
+                      addView(et, LinearLayout.LayoutParams(-1, -2))
+                  }
+                  AlertDialog.Builder(this)
+                      .setTitle("IP da Roku")
+                      .setMessage("Na Roku: Configurações → Rede → Sobre. Celular e Roku precisam estar no mesmo Wi-Fi.")
+                      .setView(box)
+                      .setPositiveButton("Salvar") { _, _ ->
+                          val ip = et.text.toString().trim()
+                          if (ip.isNotEmpty()) {
+                              Store.setRokuIp(this, ip)
+                              if (url != null) push(ip, url)
+                          }
+                      }
+                      .setNegativeButton("Cancelar", null)
+                      .show()
+              }
+
+              // Samsung / Chromecast: espelhamento de tela do sistema
+              private fun mirrorDialog() {
+                  AlertDialog.Builder(this)
+                      .setTitle("📡 Transmitir para a TV")
+                      .setMessage(
+                          "O app espelha a tela do celular na TV.\n\n" +
+                          "• Samsung: deslize o painel de atalhos e toque em Smart View. Escolha a sua TV.\n\n" +
+                          "• Chromecast: toque em Transmitir (Cast) no painel de atalhos e escolha o aparelho.\n\n" +
+                          "Dica: use o modo cinema ⛶ para o vídeo ocupar a tela toda."
+                      )
+                      .setPositiveButton("Abrir transmissão") { _, _ ->
+                          skipPip = true
+                          try {
+                              startActivity(Intent(Settings.ACTION_CAST_SETTINGS))
+                          } catch (e: Exception) {
+                              skipPip = false
+                              Toast.makeText(this, "Abra o painel de atalhos e toque em Smart View / Transmitir", Toast.LENGTH_LONG).show()
+                          }
+                      }
+                      .setNegativeButton("Fechar", null)
+                      .show()
+              }
+
+              override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
+                  super.onPictureInPictureModeChanged(isInPip, newConfig)
+                  if (isInPip) bar.visibility = View.GONE
+                  else if (!cinema && customView == null) bar.visibility = View.VISIBLE
               }
 
               @Deprecated("Deprecated in Java")
               override fun onBackPressed() {
                   when {
                       customView != null -> exitFullscreen()
+                      cinema -> setCinema(false)
                       else -> super.onBackPressed()
                   }
               }
 
-              override fun onPause() { super.onPause(); web.onPause() }
-              override fun onResume() { super.onResume(); web.onResume() }
+              override fun onPause() {
+                  super.onPause()
+                  if (!isInPictureInPictureMode) web.onPause()
+              }
+              override fun onResume() { super.onResume(); skipPip = false; web.onResume() }
               override fun onDestroy() {
                   (web.parent as? ViewGroup)?.removeView(web)
                   web.destroy()
                   super.onDestroy()
+              }
+          }
+          EOF
+          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Roku.kt")"
+          cat > "app/src/main/java/com/canais/tv/Roku.kt" <<'EOF'
+          package com.canais.tv
+
+          import android.content.Context
+          import android.net.wifi.WifiManager
+
+          // Controle da Roku pela rede local (protocolo ECP, porta 8060)
+          object Roku {
+              // Procura a Roku na rede (SSDP). Devolve o IP ou null.
+              fun discover(ctx: Context): String? {
+                  val wm = ctx.applicationContext.getSystemService(WifiManager::class.java)
+                  val lock = wm?.createMulticastLock("roku")?.apply { setReferenceCounted(false); acquire() }
+                  var sock: java.net.DatagramSocket? = null
+                  try {
+                      val msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
+                          "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: roku:ecp\r\n\r\n").toByteArray()
+                      sock = java.net.DatagramSocket()
+                      sock.soTimeout = 3000
+                      sock.send(java.net.DatagramPacket(msg, msg.size, java.net.InetAddress.getByName("239.255.255.250"), 1900))
+                      val buf = ByteArray(2048)
+                      val end = System.currentTimeMillis() + 3000
+                      val re = Regex("LOCATION:\\s*http://([0-9.]+):8060", RegexOption.IGNORE_CASE)
+                      while (System.currentTimeMillis() < end) {
+                          val p = java.net.DatagramPacket(buf, buf.size)
+                          sock.receive(p)
+                          val m = re.find(String(p.data, 0, p.length))
+                          if (m != null) return m.groupValues[1]
+                      }
+                  } catch (e: Exception) {
+                  } finally {
+                      sock?.close()
+                      try { lock?.release() } catch (e: Exception) { }
+                  }
+                  return null
+              }
+
+              private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+
+              // Manda o link do vídeo (m3u8) para tocar na Roku ("Play on Roku")
+              fun play(ip: String, streamUrl: String, name: String) {
+                  val path = "/input/15985?t=v&u=" + enc(streamUrl) + "&k=(null)&videoName=" + enc(name) + "&videoFormat=hls"
+                  java.net.Socket().use { s ->
+                      s.connect(java.net.InetSocketAddress(ip, 8060), 4000)
+                      s.soTimeout = 4000
+                      val req = "POST " + path + " HTTP/1.1\r\nHost: " + ip + ":8060\r\n" +
+                          "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                      s.getOutputStream().write(req.toByteArray())
+                      s.getOutputStream().flush()
+                      val status = s.getInputStream().bufferedReader().readLine()
+                          ?: throw java.io.IOException("sem resposta")
+                      if (!status.contains(" 200")) throw java.io.IOException(status)
+                  }
               }
           }
           EOF
