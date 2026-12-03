@@ -8,1996 +8,398 @@ jobs:
     steps:
       - name: Gerar projeto
         run: |
-          mkdir -p "$(dirname "app/build.gradle.kts")"
-          cat > "app/build.gradle.kts" <<'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-          dependencies {
-              implementation("androidx.media3:media3-exoplayer:1.3.1")
-              implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
-          }
-
-          android {
-              namespace = "com.canais.tv"
-              compileSdk = 34
-              defaultConfig {
-                  applicationId = "com.canais.tv"
-                  minSdk = 30          // Android 11+
-                  targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
-              }
-              buildTypes { release { isMinifyEnabled = false } }
-              compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-              kotlinOptions { jvmTarget = "17" }
-          }
+          base64 -d <<'EOF' | tar xz
+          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
+          /w/0TqAqAJABAA==
           EOF
-          mkdir -p "$(dirname "app/src/main/AndroidManifest.xml")"
-          cat > "app/src/main/AndroidManifest.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-              <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-              <application
-                  android:label="Canais TV"
-                  android:icon="@mipmap/ic_launcher"
-                  android:roundIcon="@mipmap/ic_launcher"
-                  android:theme="@style/AppTheme"
-                  android:usesCleartextTraffic="true">
-                  <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
-                  <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
-                  <activity android:name=".MainActivity" android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-                  <activity
-                      android:name=".PlayerActivity"
-                      android:exported="false"
-                      android:supportsPictureInPicture="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
-                  <receiver android:name=".GameReceiver" android:exported="false" />
-              </application>
-          </manifest>
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/AdBlock.kt")"
-          cat > "app/src/main/java/com/canais/tv/AdBlock.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.net.Uri
-
-          object AdBlock {
-              private val domains = listOf(
-                  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
-                  "googletagmanager.com", "google-analytics.com", "adnxs.com", "adsterra.com", "popads.net",
-                  "popcash.net", "propellerads.com", "propellerclick.com", "exoclick.com", "exosrv.com",
-                  "exdynsrv.com", "juicyads.com", "trafficjunky.net", "clickadu.com", "hilltopads.net",
-                  "adcash.com", "onclickads.net", "onclkds.com", "ad-maven.com", "admaven.com", "mgid.com",
-                  "taboola.com", "outbrain.com", "revcontent.com", "histats.com", "a-ads.com",
-                  "bidvertiser.com", "richpush.co", "pushame.com", "adsco.re", "acscdn.com", "tsyndicate.com",
-                  "realsrv.com", "pubfuture.com", "monetag.com", "profitablecpmrate.com", "profitablegatecpm.com",
-                  "highperformanceformat.com", "effectivegatecpm.com", "effectiveratecpm.com", "adskeeper.com",
-                  "popunder.net", "pop-up.net", "trafficstars.com", "adxpansion.com", "yllix.com", "adspyglass.com",
-                  "ero-advertising.com", "plugrush.com", "adsupply.com", "zeropark.com", "rtbsystem.com",
-                  "bongacams.com", "stripchat.com", "chaturbate.com", "adtng.com", "tubecorporate.com",
-                  "linkvertise.com", "shorte.st", "bc.vc", "adf.ly", "ouo.io", "clksite.com", "dtscout.com",
-                  "clickaine.com", "kryptex.org", "coinhive.com", "coin-hive.com", "mc.yandex.ru", "an.yandex.ru"
-              )
-              private val patterns = listOf(
-                  "/ads/", "/adserver", "popunder", "pop-under", "/popup.", "adsbygoogle", "/banner/",
-                  "/ad.js", "/ads.js", "/pop.js", "/clickunder", "/onclick", "?adsid", "&adsid"
-              )
-
-              private val domainSet = domains.toHashSet()
-              private val mediaExt = listOf(".m3u8", ".ts", ".m4s", ".mpd", ".key", ".aac", ".mp4")
-
-              fun isAd(uri: Uri): Boolean {
-                  var h = uri.host?.lowercase() ?: return false
-                  while (true) {
-                      if (domainSet.contains(h)) return true
-                      val i = h.indexOf('.')
-                      if (i < 0) break
-                      h = h.substring(i + 1)
-                  }
-                  val path = uri.path?.lowercase() ?: ""
-                  if (mediaExt.any { path.endsWith(it) }) return false
-                  val u = uri.toString().lowercase()
-                  return patterns.any { u.contains(it) }
-              }
-
-              // Injetado na página (leve): bloqueia pop-ups, cliques sequestrados e sobreposições de anúncio.
-              // Só olha os filhos diretos do <body> e no máximo uma vez a cada 700 ms.
-              val SCRIPT = """
-              (function(){
-                try { window.open = function(){ return null; }; } catch (e) {}
-                if (window.__adblock) return; window.__adblock = true;
-                var css = '.ad,.ads,.adsbox,.ad-banner,.ad-container,.advert,.advertisement,[id^="ad-"],[id^="ads-"],[class^="ad-"],[class*=" ad-"],[class*="adsbygoogle"],ins.adsbygoogle,[id*="google_ads"],[class*="popunder"],[id*="popup"],iframe[src*="ads"],iframe[src*="doubleclick"],a[rel*="sponsored"]{display:none!important;visibility:hidden!important;pointer-events:none!important}';
-                function addCss(){
-                  var root = document.head || document.documentElement;
-                  if (!root) { setTimeout(addCss, 40); return; }
-                  var st = document.createElement('style'); st.innerHTML = css; root.appendChild(st);
-                }
-                addCss();
-                document.addEventListener('click', function(e){
-                  try {
-                    var a = e.target && e.target.closest ? e.target.closest('a') : null;
-                    if (a && a.href && (a.target === '_blank' || a.hostname !== location.hostname)) {
-                      e.preventDefault(); e.stopImmediatePropagation();
-                    }
-                  } catch (x) {}
-                }, true);
-                var pending = false;
-                function clean(){
-                  pending = false;
-                  try {
-                    var kids = document.body ? document.body.children : [];
-                    for (var i = 0; i < kids.length; i++) {
-                      var el = kids[i];
-                      var t = el.tagName;
-                      if (t === 'SCRIPT' || t === 'STYLE' || t === 'IFRAME' || t === 'LINK') continue;
-                      var cs = getComputedStyle(el);
-                      if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
-                      var r = el.getBoundingClientRect();
-                      if (!(r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8)) continue;
-                      var z = parseInt(cs.zIndex) || 0;
-                      var hasVideo = t === 'VIDEO' || el.querySelector('video,iframe');
-                      var emptyTrap = el.children.length === 0 && (el.textContent || '').trim() === '' && z > 0;
-                      if (!hasVideo && (z > 1000 || emptyTrap)) el.remove();
-                    }
-                  } catch (x) {}
-                }
-                function schedule(){ if (!pending) { pending = true; setTimeout(clean, 700); } }
-                function init(){
-                  if (!document.body) { document.addEventListener('DOMContentLoaded', init); return; }
-                  new MutationObserver(schedule).observe(document.body, { childList: true });
-                  schedule();
-                }
-                init();
-                setInterval(clean, 3000);
-              })();
-              """.trimIndent()
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Channel.kt")"
-          cat > "app/src/main/java/com/canais/tv/Channel.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.content.Context
-          import org.json.JSONObject
-
-          data class Channel(val name: String, val url: String)
-
-          data class TodayItem(
-              val live: Boolean,
-              val finished: Boolean,
-              val day: String,
-              val time: String,
-              val title: String,
-              val sortKey: String,
-              val channels: List<String>,
-              val startMillis: Long,
-              val score: String,
-              val clock: String,
-          ) {
-              val label: String
-                  get() = when {
-                      live -> "● AO VIVO" + (if (clock.isNotBlank()) " · " + clock else "")
-                      finished -> "Encerrado"
-                      else -> day + " · " + time
-                  }
-              val short: String
-                  get() = when {
-                      live -> "ao vivo"
-                      finished -> "encerrado"
-                      else -> time
-                  }
-          }
-
-          object Store {
-              val channels: List<Channel> = listOf(
-                  Channel("ESPN", "https://nphd.blog/tv/espn"),
-                  Channel("ESPN 2", "https://nphd.blog/tv/espn2"),
-                  Channel("ESPN 3", "https://nphd.blog/tv/espn3"),
-                  Channel("ESPN 4", "https://nphd.blog/tv/espn4"),
-                  Channel("ESPN 5", "https://nphd.blog/tv/espn5"),
-                  Channel("ESPN 6", "https://nphd.blog/tv/espn6"),
-                  Channel("UFC Fight Pass", "https://nphd.blog/tv/ufcfightpass"),
-                  Channel("Paramount+", "https://nphd.blog/tv/paramountplus"),
-                  Channel("Max 1", "https://nphd.blog/tv/max1"),
-                  Channel("Max 2", "https://nphd.blog/tv/max2"),
-                  Channel("Max 3", "https://nphd.blog/tv/max3"),
-                  Channel("Max 4", "https://nphd.blog/tv/max4"),
-                  Channel("Max 5", "https://nphd.blog/tv/max5"),
-                  Channel("Max 6", "https://nphd.blog/tv/max6"),
-                  Channel("Combate", "https://nphd.blog/tv/combate"),
-                  Channel("Disney+ 1", "https://nphd.blog/tv/disneyplus1"),
-                  Channel("Disney+ 2", "https://nphd.blog/tv/disneyplus2"),
-                  Channel("Disney+ 3", "https://nphd.blog/tv/disneyplus3"),
-                  Channel("Disney+ 4", "https://nphd.blog/tv/disneyplus4"),
-                  Channel("Disney+ 5", "https://nphd.blog/tv/disneyplus5"),
-                  Channel("Disney+ 6", "https://nphd.blog/tv/disneyplus6"),
-                  Channel("Premiere", "https://nphd.blog/tv/premiere"),
-                  Channel("Premiere 2", "https://nphd.blog/tv/premiere2"),
-                  Channel("Premiere 3", "https://nphd.blog/tv/premiere3"),
-                  Channel("Premiere 4", "https://nphd.blog/tv/premiere4"),
-                  Channel("Premiere 5", "https://nphd.blog/tv/premiere5"),
-                  Channel("Premiere 6", "https://nphd.blog/tv/premiere6"),
-                  Channel("Premiere 7", "https://nphd.blog/tv/premiere7"),
-                  Channel("SporTV", "https://nphd.blog/tv/sportv"),
-                  Channel("SporTV 2", "https://nphd.blog/tv/sportv2"),
-                  Channel("SporTV 3", "https://nphd.blog/tv/sportv3"),
-                  Channel("CazéTV 1", "https://nphd.blog/tv/caze1"),
-                  Channel("CazéTV 2", "https://nphd.blog/tv/caze2"),
-                  Channel("CazéTV 3", "https://nphd.blog/tv/caze3"),
-              )
-
-              private fun prefs(c: Context) = c.getSharedPreferences("canais", Context.MODE_PRIVATE)
-
-              // A lista é fixa (sem adicionar canais manualmente)
-              fun load(@Suppress("UNUSED_PARAMETER") c: Context): MutableList<Channel> = channels.toMutableList()
-
-              // ---------- Jogos (automático, API pública da ESPN) ----------
-              @Volatile var today: List<TodayItem> = emptyList()
-              @Volatile var todayLoaded = false
-
-              fun norm(s: String): String =
-                  java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-                      .replace(Regex("\\p{M}"), "").replace(" ", "")
-
-              fun matches(g: TodayItem, ch: Channel) = g.channels.any { norm(it) == norm(ch.name) }
-
-              // jogos (ao vivo primeiro, depois por horário) que passam neste canal
-              fun gamesFor(ch: Channel): List<TodayItem> = today.filter { matches(it, ch) }
-
-              private fun httpGet(u: String): String {
-                  val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
-                  conn.connectTimeout = 6000
-                  conn.readTimeout = 8000
-                  conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-                  conn.setRequestProperty("Accept", "application/json")
-                  val code = conn.responseCode
-                  if (code != 200) throw java.io.IOException("HTTP " + code)
-                  return conn.inputStream.bufferedReader().use { it.readText() }
-              }
-
-              private fun nm(c: JSONObject): String {
-                  val t = c.optJSONObject("team")?.optString("displayName") ?: ""
-                  if (t.isNotEmpty()) return t
-                  return c.optJSONObject("athlete")?.optString("displayName") ?: ""
-              }
-
-              private fun collect(o: JSONObject?, names: MutableSet<String>) {
-                  if (o == null) return
-                  val geo = o.optJSONArray("geoBroadcasts")
-                  if (geo != null) for (k in 0 until geo.length()) {
-                      val n = geo.getJSONObject(k).optJSONObject("media")?.optString("shortName") ?: ""
-                      if (n.isNotEmpty()) names.add(n)
-                  }
-                  val br = o.optJSONArray("broadcasts")
-                  if (br != null) for (k in 0 until br.length()) {
-                      val ns = br.getJSONObject(k).optJSONArray("names")
-                      if (ns != null) for (j in 0 until ns.length()) names.add(ns.getString(j))
-                  }
-              }
-
-              private fun dayLabel(z: java.time.ZonedDateTime): String {
-                  val t = java.time.LocalDate.now()
-                  return when (z.toLocalDate()) {
-                      t -> "Hoje"
-                      t.plusDays(1) -> "Amanhã"
-                      else -> z.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))
-                  }
-              }
-
-              @Volatile var todayError = ""
-
-              private fun parseEvents(
-                  evs: org.json.JSONArray, isUfc: Boolean, now: java.time.LocalDate,
-                  seen: MutableSet<String>, out: MutableList<TodayItem>
-              ): Int {
-                  var added = 0
-                  for (i in 0 until evs.length()) {
-                      val e = evs.getJSONObject(i)
-                      val st = e.optJSONObject("status")
-                      val state = st?.optJSONObject("type")?.optString("state") ?: "pre"
-                      val iso = e.optString("date")
-                      var z0: java.time.ZonedDateTime? = null
-                      try {
-                          z0 = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(java.time.ZoneId.systemDefault())
-                      } catch (x: Exception) { }
-                      val z = z0
-                      val ld = z?.toLocalDate()
-                      // jogos de hoje e de amanhã (pelo seu fuso), mais qualquer jogo ao vivo
-                      val keep = state == "in" || (ld != null && (ld == now || ld == now.plusDays(1)))
-                      if (!keep) continue
-                      val key = e.optString("id").ifEmpty { e.optString("name") } + iso
-                      if (!seen.add(key)) continue
-
-                      val comps = e.optJSONArray("competitions")
-                      val comp = comps?.optJSONObject(if (isUfc) comps.length() - 1 else 0)
-                      val cs = comp?.optJSONArray("competitors")
-                      var title = e.optString("name")
-                      var score = ""
-                      if (cs != null && cs.length() == 2) {
-                          val c0 = cs.getJSONObject(0)
-                          val c1 = cs.getJSONObject(1)
-                          val a = nm(c0)
-                          val b = nm(c1)
-                          if (a.isNotEmpty() && b.isNotEmpty()) title = a + " x " + b
-                          val sa = c0.optString("score")
-                          val sb = c1.optString("score")
-                          if (state != "pre" && sa.isNotEmpty() && sb.isNotEmpty()) score = sa + " x " + sb
-                      }
-                      val names = LinkedHashSet<String>()
-                      collect(comp, names)
-                      collect(e, names)
-                      out.add(
-                          TodayItem(
-                              live = state == "in",
-                              finished = state == "post",
-                              day = if (z != null) dayLabel(z) else "",
-                              time = z?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: "",
-                              title = title,
-                              sortKey = iso,
-                              channels = names.toList(),
-                              startMillis = z?.toInstant()?.toEpochMilli() ?: 0L,
-                              score = score,
-                              clock = if (state == "in") (st?.optString("displayClock") ?: "") else "",
-                          )
-                      )
-                      added++
-                  }
-                  return added
-              }
-
-              fun fetchToday(done: () -> Unit) {
-                  Thread {
-                      val fmt = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
-                      val now = java.time.LocalDate.now()
-                      val out = ArrayList<TodayItem>()
-                      val errors = ArrayList<String>()
-                      val seen = HashSet<String>()
-                      var offline = false
-                      var soccer = 0
-                      val base = "https://site.api.espn.com/apis/site/v2/sports/"
-
-                      fun load(label: String, path: String, isUfc: Boolean, withParams: Boolean) {
-                          for (n in -1..1) {
-                              if (offline) return
-                              val d = now.plusDays(n.toLong()).format(fmt)
-                              val urls = if (withParams)
-                                  listOf(base + path + "/scoreboard?region=br&lang=pt&limit=300&dates=" + d,
-                                         base + path + "/scoreboard?dates=" + d)
-                              else listOf(base + path + "/scoreboard?dates=" + d)
-                              for (u in urls) {
-                                  try {
-                                      val evs = JSONObject(httpGet(u)).optJSONArray("events")
-                                      if (evs != null) {
-                                          val c = parseEvents(evs, isUfc, now, seen, out)
-                                          if (!isUfc) soccer += c
-                                      }
-                                      break
-                                  } catch (x: java.net.UnknownHostException) {
-                                      offline = true
-                                      errors.add("sem internet")
-                                      break
-                                  } catch (x: Exception) {
-                                      errors.add(label + ": " + (x.message ?: "erro"))
-                                  }
-                              }
-                          }
-                      }
-
-                      load("lutas", "mma/ufc", true, true)
-                      load("futebol", "soccer/all", false, true)
-                      // plano B: principais campeonatos, um por um
-                      if (soccer == 0 && !offline) {
-                          for (lg in listOf("uefa.champions", "uefa.europa", "bra.1", "bra.copa_do_brasil",
-                              "conmebol.libertadores", "conmebol.sudamericana", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1")) {
-                              load("liga", "soccer/" + lg, false, false)
-                          }
-                      }
-
-                      today = out.sortedWith(
-                          compareBy<TodayItem>({ !it.live }, { it.finished }, { it.channels.isEmpty() }, { it.sortKey })
-                      ).take(60)
-                      todayError = if (out.isEmpty()) errors.distinct().take(3).joinToString("; ") else ""
-                      todayLoaded = true
-                      done()
-                  }.start()
-              }
-
-              // ---------- Favoritos, último canal e categorias ----------
-              fun favorites(c: Context): MutableSet<String> =
-                  HashSet(prefs(c).getStringSet("fav", emptySet()) ?: emptySet())
-
-              fun toggleFav(c: Context, ch: Channel) {
-                  val s = favorites(c)
-                  if (!s.remove(ch.url)) s.add(ch.url)
-                  prefs(c).edit().putStringSet("fav", s).apply()
-              }
-
-              fun isFav(c: Context, ch: Channel) = favorites(c).contains(ch.url)
-
-              fun lastIndex(c: Context) = prefs(c).getInt("last", -1)
-              fun setLast(c: Context, i: Int) = prefs(c).edit().putInt("last", i).apply()
-
-              fun category(ch: Channel): String {
-                  val n = ch.name.lowercase()
-                  return when {
-                      n.startsWith("espn") -> "ESPN"
-                      n.startsWith("max") -> "Max"
-                      n.startsWith("disney") -> "Disney+"
-                      n.startsWith("premiere") -> "Premiere"
-                      n.startsWith("sportv") -> "SporTV"
-                      n.startsWith("caz") -> "CazéTV"
-                      n.startsWith("ufc") || n.startsWith("combate") -> "Lutas"
-                      n.startsWith("paramount") -> "Paramount+"
-                      else -> "Outros"
-                  }
-              }
-
-              fun recents(c: Context): List<String> =
-                  (prefs(c).getString("recent", "") ?: "").split("\n").filter { it.isNotBlank() }
-
-              fun pushRecent(c: Context, url: String) {
-                  val l = ArrayList<String>()
-                  l.add(url)
-                  l.addAll(recents(c).filter { it != url })
-                  prefs(c).edit().putString("recent", l.take(10).joinToString("\n")).apply()
-              }
-
-              fun rokuIp(c: Context): String = prefs(c).getString("roku", "") ?: ""
-              fun setRokuIp(c: Context, ip: String) = prefs(c).edit().putString("roku", ip).apply()
-
-              fun adblock(c: Context) = prefs(c).getBoolean("adblock", true)
-              fun setAdblock(c: Context, v: Boolean) = prefs(c).edit().putBoolean("adblock", v).apply()
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/GameReceiver.kt")"
-          cat > "app/src/main/java/com/canais/tv/GameReceiver.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.PendingIntent
-          import android.content.BroadcastReceiver
-          import android.content.Context
-          import android.content.Intent
-
-          class GameReceiver : BroadcastReceiver() {
-              override fun onReceive(ctx: Context, i: Intent) {
-                  val nm = ctx.getSystemService(NotificationManager::class.java)
-                  nm.createNotificationChannel(
-                      NotificationChannel("jogos", "Lembretes de jogos", NotificationManager.IMPORTANCE_HIGH)
-                  )
-                  val open = PendingIntent.getActivity(
-                      ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-                  )
-                  val n = Notification.Builder(ctx, "jogos")
-                      .setSmallIcon(android.R.drawable.ic_media_play)
-                      .setContentTitle(i.getStringExtra("title") ?: "Jogo")
-                      .setContentText(i.getStringExtra("text") ?: "")
-                      .setContentIntent(open)
-                      .setAutoCancel(true)
-                      .build()
-                  nm.notify(i.getIntExtra("id", 1), n)
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/MainActivity.kt")"
-          cat > "app/src/main/java/com/canais/tv/MainActivity.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.Manifest
-          import android.app.Activity
-          import android.app.AlarmManager
-          import android.app.AlertDialog
-          import android.app.PendingIntent
-          import android.content.Intent
-          import android.content.pm.PackageManager
-          import android.graphics.Color
-          import android.graphics.Typeface
-          import android.graphics.drawable.GradientDrawable
-          import android.os.Build
-          import android.os.Bundle
-          import android.os.Handler
-          import android.os.Looper
-          import android.text.Editable
-          import android.text.SpannableString
-          import android.text.TextUtils
-          import android.text.TextWatcher
-          import android.text.style.RelativeSizeSpan
-          import android.view.Gravity
-          import android.view.View
-          import android.widget.*
-
-          class MainActivity : Activity() {
-              private lateinit var all: List<Channel>
-              private lateinit var content: FrameLayout
-              private lateinit var navItems: List<TextView>
-              private lateinit var adTv: TextView
-              private var tab = 0
-              private val handler = Handler(Looper.getMainLooper())
-              private var heroItems: List<TodayItem> = emptyList()
-              private var heroIdx = 0
-              private var heroRoot: FrameLayout? = null
-              private var resultsBox: LinearLayout? = null
-              private var query = ""
-              private var chip = "Todos"
-
-              private val bold = Typeface.DEFAULT_BOLD
-
-              private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
-
-              private fun open(ch: Channel) {
-                  startActivity(Intent(this, PlayerActivity::class.java).putExtra("index", all.indexOf(ch)))
-              }
-
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  all = Store.load(this)
-                  val root = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(C.bg)
-                  }
-                  root.addView(topBar())
-                  content = FrameLayout(this)
-                  root.addView(content, lp(-1, 0, 1f))
-                  root.addView(bottomNav())
-                  setContentView(root)
-                  render()
-                  window.decorView.post { Warm.init(applicationContext) }
-              }
-
-              // ---------------- estrutura: topo, navegação, troca de abas ----------------
-              private fun topBar(): View {
-                  val bar = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      setPadding(dp(16), dp(12), dp(16), dp(10))
-                  }
-                  bar.addView(TextView(this).apply {
-                      text = "▶"
-                      textSize = 16f
-                      setTextColor(Color.WHITE)
-                      gravity = Gravity.CENTER
-                      background = gradient(C.accent, C.accent2, 10)
-                  }, lp(dp(34), dp(34)))
-                  bar.addView(TextView(this).apply {
-                      text = "Canais TV"
-                      textSize = 20f
-                      typeface = bold
-                      setTextColor(C.text)
-                      setPadding(dp(10), 0, 0, 0)
-                  }, lp(0, -2, 1f))
-                  adTv = TextView(this).apply {
-                      textSize = 12f
-                      typeface = bold
-                      setPadding(dp(12), dp(7), dp(12), dp(7))
-                      setOnClickListener {
-                          Store.setAdblock(this@MainActivity, !Store.adblock(this@MainActivity))
-                          styleAd()
-                      }
-                      press()
-                  }
-                  bar.addView(adTv)
-                  styleAd()
-                  return bar
-              }
-
-              private fun styleAd() {
-                  val on = Store.adblock(this)
-                  adTv.text = if (on) "🛡 AdBlock ON" else "🛡 AdBlock OFF"
-                  adTv.setTextColor(if (on) Color.parseColor("#4ADE80") else C.muted)
-                  adTv.background = shape(if (on) Color.parseColor("#14301F") else C.surface2, 16)
-              }
-
-              private fun bottomNav(): View {
-                  val row = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setBackgroundColor(C.surface)
-                      setPadding(0, dp(4), 0, dp(4))
-                  }
-                  val defs = listOf("🏠" to "Início", "⚽" to "Jogos", "⭐" to "Favoritos", "🔍" to "Buscar")
-                  val items = ArrayList<TextView>()
-                  defs.forEachIndexed { i, d ->
-                      val sp = SpannableString(d.first + "\n" + d.second)
-                      sp.setSpan(RelativeSizeSpan(1.7f), 0, d.first.length, 0)
-                      val tv = TextView(this).apply {
-                          text = sp
-                          textSize = 11f
-                          gravity = Gravity.CENTER
-                          setPadding(0, dp(6), 0, dp(6))
-                          setOnClickListener { tab = i; render() }
-                      }
-                      items.add(tv)
-                      row.addView(tv, lp(0, -2, 1f))
-                  }
-                  navItems = items
-                  return row
-              }
-
-              private fun render() {
-                  handler.removeCallbacks(heroTick)
-                  heroRoot = null
-                  resultsBox = null
-                  navItems.forEachIndexed { i, tv -> tv.setTextColor(if (i == tab) C.accent else C.muted) }
-                  val v = when (tab) {
-                      0 -> homeTab()
-                      1 -> gamesTab()
-                      2 -> favsTab()
-                      else -> searchTab()
-                  }
-                  content.removeAllViews()
-                  content.addView(v, FrameLayout.LayoutParams(-1, -1))
-                  v.alpha = 0f
-                  v.animate().alpha(1f).setDuration(200).start()
-              }
-
-              override fun onResume() {
-                  super.onResume()
-                  styleAd()
-                  render()
-                  val before = Store.today
-                  Store.fetchToday {
-                      runOnUiThread {
-                          if (Store.today != before) {
-                              if (tab == 3) renderResults() else render()
-                          }
-                      }
-                  }
-              }
-
-              override fun onPause() {
-                  super.onPause()
-                  handler.removeCallbacks(heroTick)
-              }
-
-              // ---------------- componentes ----------------
-              private fun scroll(inner: View) = ScrollView(this).apply {
-                  isVerticalScrollBarEnabled = false
-                  addView(inner)
-              }
-
-              private fun sectionTitle(t: String, pad: Int = 16) = TextView(this).apply {
-                  text = t
-                  textSize = 18f
-                  typeface = bold
-                  setTextColor(C.text)
-                  setPadding(dp(pad), 0, dp(pad), dp(10))
-              }
-
-              private fun note(t: String) = TextView(this).apply {
-                  text = t
-                  textSize = 14f
-                  setTextColor(C.muted)
-                  gravity = Gravity.CENTER
-                  setPadding(dp(24), dp(40), dp(24), dp(40))
-              }
-
-              private fun pill(label: String, bg: Int, fg: Int, onClick: () -> Unit) = TextView(this).apply {
-                  text = label
-                  textSize = 14f
-                  typeface = bold
-                  setTextColor(fg)
-                  setPadding(dp(18), dp(10), dp(18), dp(10))
-                  background = shape(bg, 22)
-                  setOnClickListener { onClick() }
-                  press()
-              }
-
-              // cartão vertical do canal (estilo pôster)
-              private fun poster(ch: Channel): View {
-                  val b = brandOf(ch.name)
-                  val g = Store.gamesFor(ch).firstOrNull { !it.finished }
-                  val card = FrameLayout(this).apply {
-                      background = gradient(b.c1, b.c2, 16)
-                      clipToOutline = true
-                      setOnClickListener { open(ch) }
-                      press()
-                  }
-                  val lbl = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                  }
-                  lbl.addView(TextView(this).apply {
-                      text = b.label
-                      textSize = if (b.label.length <= 5) 22f else 15f
-                      typeface = bold
-                      setTextColor(b.fg)
-                      gravity = Gravity.CENTER
-                  })
-                  if (b.num.isNotEmpty()) lbl.addView(TextView(this).apply {
-                      text = b.num
-                      textSize = 34f
-                      typeface = bold
-                      setTextColor(b.fg)
-                  })
-                  card.addView(lbl, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(34) })
-
-                  val info = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(8), dp(18), dp(8), dp(8))
-                      background = GradientDrawable(
-                          GradientDrawable.Orientation.TOP_BOTTOM,
-                          intArrayOf(0x00000000, 0xCC000000.toInt())
-                      )
-                  }
-                  info.addView(TextView(this).apply {
-                      text = ch.name
-                      textSize = 12f
-                      typeface = bold
-                      setTextColor(Color.WHITE)
-                      maxLines = 1
-                      ellipsize = TextUtils.TruncateAt.END
-                  })
-                  info.addView(TextView(this).apply {
-                      text = when {
-                          g == null -> "—"
-                          g.live -> "● ao vivo · " + g.title
-                          else -> g.short + " · " + g.title
-                      }
-                      textSize = 10f
-                      setTextColor(if (g != null && g.live) C.live else Color.parseColor("#CCCCCC"))
-                      maxLines = 1
-                      ellipsize = TextUtils.TruncateAt.END
-                  })
-                  card.addView(info, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-
-                  if (g != null && g.live) card.addView(TextView(this).apply {
-                      text = "AO VIVO"
-                      textSize = 9f
-                      typeface = bold
-                      setTextColor(Color.WHITE)
-                      setPadding(dp(6), dp(3), dp(6), dp(3))
-                      background = shape(C.live, 6)
-                  }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                      setMargins(dp(8), dp(8), 0, 0)
-                  })
-
-                  val star = TextView(this).apply {
-                      textSize = 20f
-                      setPadding(dp(8), dp(6), dp(8), dp(6))
-                  }
-                  fun paintStar() {
-                      val f = Store.isFav(this, ch)
-                      star.text = if (f) "★" else "☆"
-                      star.setTextColor(if (f) Color.parseColor("#FFC107") else Color.parseColor("#CCFFFFFF"))
-                  }
-                  paintStar()
-                  star.setOnClickListener {
-                      Store.toggleFav(this, ch)
-                      paintStar()
-                      if (tab == 2) render()
-                  }
-                  card.addView(star, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
-                  return card
-              }
-
-              private fun rail(title: String, items: List<Channel>): View? {
-                  if (items.isEmpty()) return null
-                  val box = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(0, 0, 0, dp(18))
-                  }
-                  box.addView(sectionTitle(title))
-                  val row = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setPadding(dp(16), 0, dp(16), dp(4))
-                  }
-                  items.forEach {
-                      row.addView(poster(it), lp(dp(118), dp(160)).apply { setMargins(0, 0, dp(10), 0) })
-                  }
-                  box.addView(HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false
-                      addView(row)
-                  })
-                  return box
-              }
-
-              private fun grid(items: List<Channel>): View {
-                  val cols = 3
-                  val w = (resources.displayMetrics.widthPixels - dp(32) - dp(10) * (cols - 1)) / cols
-                  val h = (w * 1.35f).toInt()
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(16), dp(4), dp(16), dp(16))
-                  }
-                  items.chunked(cols).forEach { chunk ->
-                      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                      chunk.forEachIndexed { i, ch ->
-                          row.addView(poster(ch), lp(w, h).apply {
-                              setMargins(0, 0, if (i < cols - 1) dp(10) else 0, dp(10))
-                          })
-                      }
-                      col.addView(row)
-                  }
-                  return col
-              }
-
-              private fun channelsLine(g: TodayItem) =
-                  (if (g.score.isNotBlank()) "⚽ " + g.score + "   " else "") +
-                      (if (g.channels.isEmpty()) "📺 canal não informado" else "📺 " + g.channels.joinToString(" · "))
-
-              private fun emptyMsg() =
-                  if (!Store.todayLoaded) "Carregando jogos…"
-                  else "Nenhum jogo encontrado" +
-                      (if (Store.todayError.isNotBlank()) "\n(" + Store.todayError + ")" else "")
-
-              // cartão de jogo (carrossel da tela inicial)
-              private fun gameCard(g: TodayItem): View {
-                  val ch = all.firstOrNull { Store.matches(g, it) }
-                  val b = if (ch != null) brandOf(ch.name) else null
-                  val card = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(14), dp(12), dp(14), dp(12))
-                      background = gradient(b?.c2 ?: C.surface, C.surface, 16, GradientDrawable.Orientation.LEFT_RIGHT)
-                      setOnClickListener { gameMenu(g) }
-                      press()
-                  }
-                  card.addView(TextView(this).apply {
-                      text = g.label
-                      textSize = 12f
-                      typeface = bold
-                      setTextColor(if (g.live) C.live else C.muted)
-                  })
-                  card.addView(TextView(this).apply {
-                      text = g.title
-                      textSize = 16f
-                      typeface = bold
-                      setTextColor(C.text)
-                      maxLines = 2
-                      ellipsize = TextUtils.TruncateAt.END
-                      setPadding(0, dp(6), 0, dp(6))
-                  })
-                  card.addView(TextView(this).apply {
-                      text = channelsLine(g)
-                      textSize = 12f
-                      setTextColor(if (ch != null) Color.parseColor("#8FB8FF") else C.muted)
-                      maxLines = 1
-                      ellipsize = TextUtils.TruncateAt.END
-                  })
-                  return card
-              }
-
-              // linha de jogo (aba Jogos)
-              private fun gameRow(g: TodayItem): View {
-                  val ch = all.firstOrNull { Store.matches(g, it) }
-                  val b = if (ch != null) brandOf(ch.name) else null
-                  val row = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      setPadding(dp(14), dp(12), dp(14), dp(12))
-                      background = gradient(b?.c2 ?: C.surface, C.surface, 16, GradientDrawable.Orientation.LEFT_RIGHT)
-                      setOnClickListener { gameMenu(g) }
-                      press()
-                  }
-                  val left = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER_HORIZONTAL
-                  }
-                  left.addView(TextView(this).apply {
-                      text = if (g.live) "AO VIVO" else if (g.finished) "FIM" else g.time
-                      textSize = if (g.live || g.finished) 12f else 20f
-                      typeface = bold
-                      setTextColor(if (g.live) C.live else C.text)
-                  })
-                  left.addView(TextView(this).apply {
-                      text = if (g.live) "agora" else g.day
-                      textSize = 11f
-                      setTextColor(C.muted)
-                  })
-                  row.addView(left, lp(dp(64), -2))
-                  val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  mid.addView(TextView(this).apply {
-                      text = g.title
-                      textSize = 16f
-                      typeface = bold
-                      setTextColor(C.text)
-                      maxLines = 2
-                      ellipsize = TextUtils.TruncateAt.END
-                  })
-                  mid.addView(TextView(this).apply {
-                      text = channelsLine(g)
-                      textSize = 12f
-                      setTextColor(if (ch != null) Color.parseColor("#8FB8FF") else C.muted)
-                      setPadding(0, dp(3), 0, 0)
-                  })
-                  row.addView(mid, lp(0, -2, 1f))
-                  row.addView(TextView(this).apply {
-                      text = if (ch != null) "▶" else "🔔"
-                      textSize = 20f
-                      setTextColor(C.text)
-                      setPadding(dp(10), 0, 0, 0)
-                  })
-                  return row
-              }
-
-              // ---------------- Destaque (hero) ----------------
-              private val heroTick = object : Runnable {
-                  override fun run() {
-                      val r = heroRoot
-                      if (r != null && heroItems.size > 1) {
-                          heroIdx = (heroIdx + 1) % heroItems.size
-                          r.animate().alpha(0f).setDuration(180).withEndAction {
-                              fillHero(r)
-                              r.animate().alpha(1f).setDuration(240).start()
-                          }.start()
-                          handler.postDelayed(this, 6500)
-                      }
-                  }
-              }
-
-              private fun fillHero(r: FrameLayout) {
-                  r.removeAllViews()
-                  r.clipToOutline = true
-                  if (heroItems.isEmpty()) { fallbackHero(r); return }
-                  val g = heroItems[heroIdx.coerceIn(0, heroItems.size - 1)]
-                  val ch = all.firstOrNull { Store.matches(g, it) }
-                  val b = if (ch != null) brandOf(ch.name) else null
-                  r.background = gradient(b?.c1 ?: C.accent, b?.c2 ?: Color.parseColor("#2B1670"), 22)
-
-                  if (b != null) r.addView(TextView(this).apply {
-                      text = (b.label + " " + b.num).trim()
-                      textSize = 44f
-                      typeface = bold
-                      setTextColor(Color.argb(46, 255, 255, 255))
-                      setPadding(0, dp(10), dp(18), 0)
-                  }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
-
-                  r.addView(View(this).apply {
-                      background = GradientDrawable(
-                          GradientDrawable.Orientation.TOP_BOTTOM,
-                          intArrayOf(0x00000000, 0xB3000000.toInt())
-                      )
-                  }, FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM))
-
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(20), dp(16), dp(20), dp(18))
-                  }
-                  col.addView(TextView(this).apply {
-                      text = g.label
-                      textSize = 12f
-                      typeface = bold
-                      setTextColor(Color.WHITE)
-                      setPadding(dp(10), dp(4), dp(10), dp(4))
-                      background = shape(if (g.live) C.live else Color.argb(70, 255, 255, 255), 8)
-                  }, lp(-2, -2))
-                  col.addView(TextView(this).apply {
-                      text = g.title
-                      textSize = 24f
-                      typeface = bold
-                      setTextColor(Color.WHITE)
-                      maxLines = 2
-                      ellipsize = TextUtils.TruncateAt.END
-                      setPadding(0, dp(8), 0, dp(2))
-                  })
-                  col.addView(TextView(this).apply {
-                      text = channelsLine(g)
-                      textSize = 13f
-                      setTextColor(Color.parseColor("#DDDDDD"))
-                  })
-                  val btns = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setPadding(0, dp(12), 0, 0)
-                  }
-                  if (ch != null) btns.addView(pill("▶  Assistir", Color.WHITE, Color.BLACK) { open(ch) })
-                  if (!g.live && !g.finished && g.startMillis > 0) btns.addView(
-                      pill("🔔  Lembrar", Color.argb(80, 255, 255, 255), Color.WHITE) { remind(g) },
-                      lp(-2, -2).apply { setMargins(if (ch != null) dp(10) else 0, 0, 0, 0) }
-                  )
-                  if (btns.childCount > 0) col.addView(btns)
-                  r.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-
-                  if (heroItems.size > 1) {
-                      val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                      heroItems.indices.forEach { i ->
-                          dots.addView(View(this).apply {
-                              background = shape(if (i == heroIdx) Color.WHITE else Color.argb(90, 255, 255, 255), 3)
-                          }, lp(if (i == heroIdx) dp(16) else dp(6), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
-                      }
-                      r.addView(dots, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                          setMargins(dp(20), dp(18), 0, 0)
-                      })
-                  }
-              }
-
-              private fun fallbackHero(r: FrameLayout) {
-                  r.background = gradient(C.accent, C.accent2, 22)
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(20), dp(16), dp(20), dp(18))
-                  }
-                  col.addView(TextView(this).apply {
-                      text = "Bem-vindo 👋"
-                      textSize = 26f
-                      typeface = bold
-                      setTextColor(Color.WHITE)
-                  })
-                  col.addView(TextView(this).apply {
-                      text = "Escolha um canal e assista ao vivo"
-                      textSize = 14f
-                      setTextColor(Color.parseColor("#EEEEEE"))
-                      setPadding(0, dp(4), 0, dp(12))
-                  })
-                  val last = Store.recents(this).firstNotNullOfOrNull { u -> all.firstOrNull { it.url == u } }
-                  if (last != null) col.addView(pill("▶  Continuar: " + last.name, Color.WHITE, Color.BLACK) { open(last) }, lp(-2, -2))
-                  r.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-              }
-
-              // ---------------- abas ----------------
-              private fun homeTab(): View {
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(0, dp(4), 0, dp(24))
-                  }
-                  heroItems = Store.today.filter { g -> !g.finished && all.any { Store.matches(g, it) } }
-                      .take(5)
-                      .ifEmpty { Store.today.filter { !it.finished }.take(5) }
-                      .ifEmpty { Store.today.take(5) }
-                  heroIdx = 0
-                  val hr = FrameLayout(this)
-                  heroRoot = hr
-                  fillHero(hr)
-                  col.addView(hr, lp(-1, dp(230)).apply { setMargins(dp(16), dp(4), dp(16), dp(18)) })
-                  if (heroItems.size > 1) handler.postDelayed(heroTick, 6500)
-
-                  fun add(v: View?) { if (v != null) col.addView(v) }
-                  val recents = Store.recents(this).mapNotNull { u -> all.firstOrNull { it.url == u } }
-                  add(rail("Continuar assistindo", recents))
-                  add(rail("🔴 Ao vivo agora", all.filter { Store.gamesFor(it).firstOrNull()?.live == true }))
-                  val favs = Store.favorites(this)
-                  add(rail("⭐ Favoritos", all.filter { favs.contains(it.url) }))
-
-                  if (Store.today.isEmpty()) {
-                      val box = LinearLayout(this).apply {
-                          orientation = LinearLayout.VERTICAL
-                          setPadding(0, 0, 0, dp(18))
-                      }
-                      box.addView(sectionTitle("Jogos de hoje"))
-                      box.addView(note(emptyMsg()))
-                      box.addView(pill("↻  Tentar de novo", C.surface2, Color.WHITE) {
-                          Store.fetchToday { runOnUiThread { render() } }
-                      }, lp(-2, -2).apply { setMargins(dp(16), 0, 0, 0) })
-                      col.addView(box)
-                  }
-                  if (Store.today.isNotEmpty()) {
-                      val box = LinearLayout(this).apply {
-                          orientation = LinearLayout.VERTICAL
-                          setPadding(0, 0, 0, dp(18))
-                      }
-                      box.addView(sectionTitle("Jogos de hoje"))
-                      val row = LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL
-                          setPadding(dp(16), 0, dp(16), dp(4))
-                      }
-                      Store.today.take(15).forEach {
-                          row.addView(gameCard(it), lp(dp(240), -2).apply { setMargins(0, 0, dp(10), 0) })
-                      }
-                      box.addView(HorizontalScrollView(this).apply {
-                          isHorizontalScrollBarEnabled = false
-                          addView(row)
-                      })
-                      col.addView(box)
-                  }
-                  for (cat in listOf("ESPN", "SporTV", "Premiere", "Max", "Disney+", "CazéTV", "Lutas", "Paramount+")) {
-                      add(rail(cat, all.filter { Store.category(it) == cat }))
-                  }
-                  return scroll(col)
-              }
-
-              private fun gamesTab(): View {
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(16), dp(8), dp(16), dp(24))
-                  }
-                  col.addView(sectionTitle("Jogos e lutas", 0))
-                  if (Store.today.isEmpty()) {
-                      col.addView(note(emptyMsg()))
-                  } else {
-                      Store.today.forEach {
-                          col.addView(gameRow(it), lp(-1, -2).apply { setMargins(0, 0, 0, dp(10)) })
-                      }
-                  }
-                  return scroll(col)
-              }
-
-              private fun favsTab(): View {
-                  val favs = Store.favorites(this)
-                  val list = all.filter { favs.contains(it.url) }
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(0, dp(8), 0, dp(16))
-                  }
-                  col.addView(sectionTitle("Favoritos"))
-                  if (list.isEmpty()) col.addView(note("Toque na ☆ de um canal para adicioná-lo aqui"))
-                  else col.addView(grid(list))
-                  return scroll(col)
-              }
-
-              private fun searchTab(): View {
-                  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val et = EditText(this).apply {
-                      hint = "🔍  Pesquisar canais"
-                      setHintTextColor(C.muted)
-                      setTextColor(C.text)
-                      textSize = 16f
-                      isSingleLine = true
-                      setPadding(dp(18), dp(12), dp(18), dp(12))
-                      background = shape(C.surface, 24)
-                      setText(query)
-                  }
-                  col.addView(et, lp(-1, -2).apply { setMargins(dp(16), dp(8), dp(16), dp(10)) })
-
-                  val chips = LinkedHashMap<String, TextView>()
-                  fun style() {
-                      for ((n, tv) in chips) {
-                          val sel = n == chip
-                          tv.setTextColor(if (sel) Color.WHITE else C.muted)
-                          tv.background = shape(if (sel) C.accent else C.surface, 20)
-                      }
-                  }
-                  val row = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setPadding(dp(16), 0, dp(16), dp(10))
-                  }
-                  for (name in listOf("Todos", "ESPN", "SporTV", "Premiere", "Max", "Disney+", "CazéTV", "Lutas", "Paramount+")) {
-                      val tv = TextView(this).apply {
-                          text = name
-                          textSize = 14f
-                          setPadding(dp(14), dp(8), dp(14), dp(8))
-                          setOnClickListener { chip = name; style(); renderResults() }
-                      }
-                      chips[name] = tv
-                      row.addView(tv, lp(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
-                  }
-                  col.addView(HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false
-                      addView(row)
-                  })
-                  style()
-
-                  val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  resultsBox = box
-                  col.addView(scroll(box), lp(-1, 0, 1f))
-                  et.addTextChangedListener(object : TextWatcher {
-                      override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                      override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                      override fun afterTextChanged(s: Editable?) {
-                          query = s?.toString() ?: ""
-                          renderResults()
-                      }
-                  })
-                  renderResults()
-                  return col
-              }
-
-              private fun renderResults() {
-                  val box = resultsBox ?: return
-                  val n = Store.norm(query)
-                  val list = all.filter {
-                      (n.isEmpty() || Store.norm(it.name).contains(n)) && (chip == "Todos" || Store.category(it) == chip)
-                  }
-                  box.removeAllViews()
-                  if (list.isEmpty()) box.addView(note("Nenhum canal encontrado")) else box.addView(grid(list))
-              }
-
-              // ---------------- jogo: abrir canal ou criar lembrete ----------------
-              private fun gameMenu(g: TodayItem) {
-                  val ch = all.firstOrNull { Store.matches(g, it) }
-                  val opts = ArrayList<String>()
-                  if (ch != null) opts.add("▶ Abrir " + ch.name)
-                  if (!g.live && !g.finished && g.startMillis > 0) opts.add("🔔 Lembrar 10 min antes")
-                  if (opts.isEmpty()) {
-                      Toast.makeText(this, "Canal deste jogo não identificado", Toast.LENGTH_SHORT).show()
-                      return
-                  }
-                  AlertDialog.Builder(this)
-                      .setTitle(g.title)
-                      .setItems(opts.toTypedArray()) { _, w ->
-                          if (opts[w].startsWith("▶") && ch != null) open(ch) else remind(g)
-                      }
-                      .show()
-              }
-
-              private fun remind(g: TodayItem) {
-                  if (Build.VERSION.SDK_INT >= 33 &&
-                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                  ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-
-                  val at = g.startMillis - 10 * 60 * 1000
-                  if (at <= System.currentTimeMillis()) {
-                      Toast.makeText(this, "O jogo começa em menos de 10 minutos", Toast.LENGTH_SHORT).show()
-                      return
-                  }
-                  val id = (g.title + g.startMillis).hashCode()
-                  val chText = if (g.channels.isEmpty()) "" else " · " + g.channels.joinToString(", ")
-                  val i = Intent(this, GameReceiver::class.java)
-                      .putExtra("title", "⚽ " + g.title)
-                      .putExtra("text", "Começa em 10 minutos" + chText)
-                      .putExtra("id", id)
-                  val pi = PendingIntent.getBroadcast(this, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                  getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-                  Toast.makeText(this, "Lembrete criado ✔", Toast.LENGTH_SHORT).show()
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/PlayerActivity.kt")"
-          cat > "app/src/main/java/com/canais/tv/PlayerActivity.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.annotation.SuppressLint
-          import android.app.Activity
-          import android.app.AlertDialog
-          import android.app.PictureInPictureParams
-          import android.content.ClipData
-          import android.content.ClipboardManager
-          import android.content.Intent
-          import android.content.res.ColorStateList
-          import android.content.pm.ActivityInfo
-          import android.content.res.Configuration
-          import android.graphics.Bitmap
-          import android.graphics.Color
-          import android.net.Uri
-          import android.os.Bundle
-          import android.os.Handler
-          import android.os.Looper
-          import android.os.Message
-          import android.provider.Settings
-          import android.text.InputType
-          import android.util.Rational
-          import android.view.Gravity
-          import android.view.SurfaceView
-          import android.view.View
-          import android.view.ViewGroup
-          import android.view.WindowInsets
-          import android.view.WindowInsetsController
-          import android.view.WindowManager
-          import android.webkit.*
-          import android.widget.ProgressBar
-          import android.widget.EditText
-          import android.widget.FrameLayout
-          import android.widget.LinearLayout
-          import android.widget.TextView
-          import android.widget.Toast
-          import androidx.media3.common.MediaItem
-          import androidx.media3.common.PlaybackException
-          import androidx.media3.common.Player
-          import androidx.media3.datasource.DefaultHttpDataSource
-          import androidx.media3.exoplayer.ExoPlayer
-          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-          import java.io.ByteArrayInputStream
-
-          class PlayerActivity : Activity() {
-              private lateinit var web: WebView
-              private lateinit var area: FrameLayout
-              private lateinit var pb: ProgressBar
-              private lateinit var bar: LinearLayout
-              private lateinit var titleTv: TextView
-              private lateinit var channels: List<Channel>
-              private var index = 0
-              private var host = ""
-              private var adOn = true
-              private var cinema = false
-              private var skipPip = false
-              @Volatile private var lastStream: String? = null
-              private val handler = Handler(Looper.getMainLooper())
-              private var exo: ExoPlayer? = null
-              private var nativeView: SurfaceView? = null
-              private var autoTried = false
-              private var polls = 0
-
-              // Se a página do site mostrar o erro do player, troca sozinho para o player nativo
-              private val checkErr = object : Runnable {
-                  override fun run() {
-                      if (exo != null || polls++ > 12) return
-                      web.evaluateJavascript(
-                          "(function(){try{return (document.body.innerText||'').indexOf('manifestLoadError')>=0}catch(e){return false}})()"
-                      ) { r ->
-                          if (r == "true" && lastStream != null && exo == null && !autoTried) {
-                              autoTried = true
-                              toast("Player do site falhou — abrindo o player nativo…")
-                              playNative()
-                          }
-                      }
-                      handler.postDelayed(this, 2500)
-                  }
-              }
-              private val blockedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
-              private val failedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
-
-              private fun note(q: java.util.concurrent.ConcurrentLinkedQueue<String>, s: String) {
-                  q.add(s)
-                  while (q.size > 8) q.poll()
-              }
-              private lateinit var loadingView: LinearLayout
-              private lateinit var loadLabel: TextView
-              private val hideLoading = Runnable { loadingView.visibility = View.GONE }
-              private var customView: View? = null
-              private var customCb: WebChromeClient.CustomViewCallback? = null
-
-              private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-              @SuppressLint("SetJavaScriptEnabled")
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                  channels = Store.load(this)
-                  if (channels.isEmpty()) return finish()
-                  adOn = Store.adblock(this)
-                  index = intent.getIntExtra("index", 0).coerceIn(0, channels.size - 1)
-
-                  val root = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(Color.BLACK)
-                  }
-                  area = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-                  web = WebView(this)
-                  area.addView(web, FrameLayout.LayoutParams(-1, -1))
-                  // tela de carregamento com as cores do canal (some quando o vídeo é detectado)
-                  loadingView = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                  }
-                  loadLabel = TextView(this).apply {
-                      setTextColor(Color.WHITE)
-                      textSize = 30f
-                      typeface = android.graphics.Typeface.DEFAULT_BOLD
-                      gravity = Gravity.CENTER
-                  }
-                  loadingView.addView(loadLabel)
-                  loadingView.addView(ProgressBar(this).apply {
-                      indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
-                  }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { topMargin = dp(18) })
-                  loadingView.addView(TextView(this).apply {
-                      text = "Carregando transmissão…"
-                      setTextColor(Color.parseColor("#CCFFFFFF"))
-                      textSize = 13f
-                      setPadding(0, dp(12), 0, 0)
-                  })
-                  area.addView(loadingView, FrameLayout.LayoutParams(-1, -1))
-                  pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                      max = 100
-                      progressTintList = ColorStateList.valueOf(C.accent)
-                      visibility = View.GONE
-                  }
-                  area.addView(pb, FrameLayout.LayoutParams(-1, dp(3)))
-                  root.addView(area, LinearLayout.LayoutParams(-1, 0, 1f))
-
-                  bar = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(10), dp(8), dp(10), dp(10))
-                      setBackgroundColor(C.surface)
-                  }
-                  titleTv = TextView(this).apply {
-                      setTextColor(Color.WHITE)
-                      gravity = Gravity.CENTER
-                      textSize = 14f
-                      maxLines = 2
-                      setPadding(0, 0, 0, dp(8))
-                  }
-                  bar.addView(titleTv)
-                  val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                  fun add(t: String, f: () -> Unit) = btnRow.addView(
-                      TextView(this).apply {
-                          text = t
-                          textSize = 15f
-                          gravity = Gravity.CENTER
-                          setTextColor(Color.WHITE)
-                          background = shape(C.surface2, 21)
-                          setOnClickListener { f() }
-                          press()
-                      },
-                      LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
-                  )
-                  add("◀") { loadChannel(index - 1) }
-                  add("⟳") { web.reload() }
-                  add("⚡") { if (exo != null) loadChannel(index) else playNative() }
-                  add("⛶") { setCinema(true) }
-                  add("PiP") { enterPip() }
-                  add("📡") { castMenu() }
-                  add("▶") { loadChannel(index + 1) }
-                  bar.addView(btnRow)
-                  root.addView(bar, LinearLayout.LayoutParams(-1, -2))
-                  setContentView(root)
-
-                  CookieManager.getInstance().apply {
-                      setAcceptCookie(true)
-                      setAcceptThirdPartyCookies(web, true)
-                  }
-                  web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                  web.settings.apply {
-                      javaScriptEnabled = true
-                      domStorageEnabled = true
-                      mediaPlaybackRequiresUserGesture = false
-                      javaScriptCanOpenWindowsAutomatically = false
-                      setSupportMultipleWindows(false)
-                      loadWithOverviewMode = true
-                      useWideViewPort = true
-                      cacheMode = WebSettings.LOAD_DEFAULT
-                      mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                      setGeolocationEnabled(false)
-                      allowFileAccess = false
-                      allowContentAccess = false
-                      setSupportZoom(false)
-                      builtInZoomControls = false
-                      userAgentString = userAgentString.replace("; wv", "")
-                  }
-                  web.setDownloadListener { _, _, _, _, _ -> } // bloqueia downloads automáticos de anúncios
-
-                  web.webViewClient = object : WebViewClient() {
-                      override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-                          val u = r.url
-                          if (u.scheme != "http" && u.scheme != "https") return true // intent://, market://, etc.
-                          if (adOn && AdBlock.isAd(u)) {
-                              note(blockedLog, u.toString().take(100))
-                              return true
-                          }
-                          if (r.isForMainFrame) {
-                              val h = u.host ?: return true
-                              return !(h == host || h.endsWith(".$host"))
-                          }
-                          return false // iframes do player carregam normalmente
-                      }
-
-                      override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                          if (adOn && AdBlock.isAd(r.url)) {
-                              note(blockedLog, r.url.toString().take(100))
-                              return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                          }
-                          // captura o link m3u8 do vídeo para enviar à TV
-                          val us = r.url.toString()
-                          if (us.contains(".m3u8", ignoreCase = true)) {
-                              lastStream = us
-                              runOnUiThread {
-                                  handler.removeCallbacks(hideLoading)
-                                  loadingView.visibility = View.GONE
-                              }
-                          }
-                          return null
-                      }
-
-                      override fun onPageStarted(v: WebView, u: String?, f: Bitmap?) {
-                          if (adOn) v.evaluateJavascript(AdBlock.SCRIPT, null)
-                      }
-
-                      override fun onPageFinished(v: WebView, u: String?) {
-                          if (adOn) v.evaluateJavascript(AdBlock.SCRIPT, null)
-                          handler.removeCallbacks(hideLoading)
-                          handler.postDelayed(hideLoading, 2500)
-                          polls = 0
-                          handler.removeCallbacks(checkErr)
-                          handler.postDelayed(checkErr, 3000)
-                      }
-
-                      override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) {
-                          if (e.statusCode >= 400) note(failedLog, "HTTP " + e.statusCode + " · " + r.url.toString().take(100))
-                      }
-
-                      // Sem internet ou canal fora do ar: tela com botão para tentar de novo
-                      override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
-                          note(failedLog, "erro " + e.description + " · " + r.url.toString().take(100))
-                          if (!r.isForMainFrame) return
-                          loadingView.visibility = View.GONE
-                          val u = channels[index].url
-                          val html = "<html><body style='background:#000;color:#fff;font-family:sans-serif;" +
-                              "text-align:center;padding-top:30vh'><h2>Sem conexão com o canal</h2><p>" +
-                              "<a style='color:#fff;background:#E50914;padding:14px 26px;border-radius:10px;" +
-                              "text-decoration:none' href='" + u + "'>Tentar de novo</a></p></body></html>"
-                          v.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
-                      }
-                  }
-
-                  web.webChromeClient = object : WebChromeClient() {
-                      override fun onCreateWindow(v: WebView?, d: Boolean, u: Boolean, m: Message?) = false
-                      override fun onJsAlert(v: WebView?, u: String?, m: String?, r: JsResult): Boolean { r.cancel(); return true }
-                      override fun onJsConfirm(v: WebView?, u: String?, m: String?, r: JsResult): Boolean { r.cancel(); return true }
-                      override fun onJsPrompt(v: WebView?, u: String?, m: String?, d: String?, r: JsPromptResult): Boolean { r.cancel(); return true }
-
-                      override fun onShowCustomView(view: View, cb: CustomViewCallback) {
-                          if (customView != null) { cb.onCustomViewHidden(); return }
-                          customView = view; customCb = cb
-                          loadingView.visibility = View.GONE
-                          area.addView(view, FrameLayout.LayoutParams(-1, -1))
-                          web.visibility = View.GONE
-                          bar.visibility = View.GONE
-                          setFullscreen(true)
-                          requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                      }
-
-                      override fun onProgressChanged(v: WebView?, p: Int) {
-                          pb.progress = p
-                          pb.visibility = if (p < 100) View.VISIBLE else View.GONE
-                      }
-
-                      override fun onHideCustomView() { exitFullscreen() }
-                  }
-
-                  loadChannel(index)
-                  Store.fetchToday { runOnUiThread { updateTitle() } }
-              }
-
-              private fun updateTitle() {
-                  val c = channels[index]
-                  val g = Store.gamesFor(c).firstOrNull { !it.finished }
-                  var t = "${index + 1} • ${c.name}"
-                  if (g != null) t += "\n" + (if (g.live) "🔴 " else g.day + " " + g.time + " · ") + g.title
-                  titleTv.text = t
-              }
-
-              private fun loadChannel(i: Int) {
-                  index = (i + channels.size) % channels.size
-                  val c = channels[index]
-                  host = Uri.parse(c.url).host ?: ""
-                  stopNative()
-                  autoTried = false
-                  web.visibility = View.VISIBLE
-                  Store.setLast(this, index)
-                  Store.pushRecent(this, c.url)
-                  lastStream = null
-                  updateTitle()
-                  val b = brandOf(c.name)
-                  loadingView.background = gradient(b.c1, b.c2, 0)
-                  loadLabel.text = (b.label + " " + b.num).trim()
-                  loadingView.visibility = View.VISIBLE
-                  handler.removeCallbacks(hideLoading)
-                  handler.postDelayed(hideLoading, 20000)
-                  web.loadUrl(c.url)
-              }
-
-              private fun setFullscreen(on: Boolean) {
-                  window.setDecorFitsSystemWindows(!on)
-                  window.insetsController?.apply {
-                      if (on) {
-                          hide(WindowInsets.Type.systemBars())
-                          systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                      } else show(WindowInsets.Type.systemBars())
-                  }
-              }
-
-              // Modo cinema: esconde barras, gira para paisagem
-              private fun setCinema(on: Boolean) {
-                  cinema = on
-                  bar.visibility = if (on) View.GONE else View.VISIBLE
-                  setFullscreen(on)
-                  requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                  else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-              }
-
-              private fun exitFullscreen() {
-                  customView?.let { area.removeView(it) }
-                  customView = null
-                  customCb?.onCustomViewHidden(); customCb = null
-                  web.visibility = View.VISIBLE
-                  bar.visibility = View.VISIBLE
-                  cinema = false
-                  setFullscreen(false)
-                  requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-              }
-
-              // Picture-in-Picture: janelinha flutuante
-              private fun enterPip() {
-                  try {
-                      enterPictureInPictureMode(
-                          PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                      )
-                  } catch (e: Exception) { }
-              }
-
-              override fun onUserLeaveHint() {
-                  super.onUserLeaveHint()
-                  if (!skipPip) enterPip()
-              }
-
-              private fun castMenu() {
-                  val opts = arrayOf(
-                      "📡 Roku: enviar o vídeo (m3u8)",
-                      "📋 Copiar link m3u8",
-                      "📺 Samsung / Chromecast: espelhar tela",
-                      "⚙ Roku: informar o IP",
-                      "🐞 Diagnóstico do carregamento"
-                  )
-                  AlertDialog.Builder(this)
-                      .setTitle("Transmitir para a TV")
-                      .setItems(opts) { _, w ->
-                          when (w) {
-                              0 -> sendToRoku()
-                              1 -> copyStream()
-                              2 -> mirrorDialog()
-                              3 -> askIp(lastStream)
-                              else -> diag()
-                          }
-                      }
-                      .show()
-              }
-
-              // Player nativo (ExoPlayer): toca o link m3u8 direto, com Referer/Origin do site, sem página e sem anúncios
-              private fun playNative() {
-                  val url = lastStream
-                  if (url == null) { toast("Espere o vídeo tentar carregar para capturar o link"); return }
-                  stopNative()
-                  val origin = "https://" + host
-                  val ds = DefaultHttpDataSource.Factory()
-                      .setAllowCrossProtocolRedirects(true)
-                      .setUserAgent("Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-                      .setDefaultRequestProperties(mapOf("Referer" to origin + "/", "Origin" to origin))
-                  val player = ExoPlayer.Builder(this)
-                      .setMediaSourceFactory(DefaultMediaSourceFactory(ds))
-                      .build()
-                  val sv = SurfaceView(this)
-                  sv.setOnClickListener { setCinema(!cinema) }
-                  area.addView(sv, area.indexOfChild(loadingView), FrameLayout.LayoutParams(-1, -1))
-                  player.setVideoSurfaceView(sv)
-                  player.addListener(object : Player.Listener {
-                      override fun onPlaybackStateChanged(state: Int) {
-                          if (state == Player.STATE_READY) {
-                              handler.removeCallbacks(hideLoading)
-                              loadingView.visibility = View.GONE
-                          }
-                      }
-
-                      override fun onPlayerError(error: PlaybackException) {
-                          loadingView.visibility = View.GONE
-                          note(failedLog, "nativo " + error.errorCodeName)
-                          toast("Player nativo falhou (" + error.errorCodeName + "). Veja 📡 → Diagnóstico.")
-                      }
-                  })
-                  player.setMediaItem(MediaItem.fromUri(url))
-                  player.prepare()
-                  player.playWhenReady = true
-                  exo = player
-                  nativeView = sv
-                  web.loadUrl("about:blank")
-                  web.visibility = View.GONE
-                  loadingView.visibility = View.VISIBLE
-                  handler.removeCallbacks(hideLoading)
-                  handler.postDelayed(hideLoading, 20000)
-              }
-
-              private fun stopNative() {
-                  exo?.release()
-                  exo = null
-                  nativeView?.let { area.removeView(it) }
-                  nativeView = null
-              }
-
-              private fun diag() {
-                  val t = "Link m3u8: " + (lastStream ?: "não detectado") +
-                      "\n\nBloqueado pelo AdBlock:\n" + blockedLog.joinToString("\n").ifEmpty { "nada" } +
-                      "\n\nFalhas:\n" + failedLog.joinToString("\n").ifEmpty { "nada" }
-                  AlertDialog.Builder(this)
-                      .setTitle("Diagnóstico")
-                      .setMessage(t)
-                      .setPositiveButton("Copiar") { _, _ ->
-                          (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-                              .setPrimaryClip(ClipData.newPlainText("diagnostico", t))
-                          toast("Copiado ✔")
-                      }
-                      .setNegativeButton("Fechar", null)
-                      .show()
-              }
-
-              private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
-
-              private fun copyStream() {
-                  val u = lastStream
-                  if (u == null) { toast("Espere o vídeo começar a tocar para capturar o link"); return }
-                  (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-                      .setPrimaryClip(ClipData.newPlainText("m3u8", u))
-                  toast("Link m3u8 copiado ✔")
-              }
-
-              private fun sendToRoku() {
-                  val url = lastStream
-                  if (url == null) { toast("Espere o vídeo começar a tocar para capturar o link"); return }
-                  val saved = Store.rokuIp(this)
-                  if (saved.isNotEmpty()) { push(saved, url); return }
-                  toast("Procurando Roku na rede…")
-                  Thread {
-                      val ip = Roku.discover(this)
-                      runOnUiThread {
-                          if (ip != null) { Store.setRokuIp(this, ip); push(ip, url) } else askIp(url)
-                      }
-                  }.start()
-              }
-
-              private fun push(ip: String, url: String) {
-                  val name = channels[index].name
-                  Thread {
-                      val ok = try { Roku.play(ip, url, name); true } catch (e: Exception) { false }
-                      runOnUiThread {
-                          if (ok) toast("Enviado para a Roku ✔")
-                          else {
-                              Store.setRokuIp(this, "")
-                              toast("Não consegui falar com a Roku ($ip). Confira o IP e o Wi-Fi.")
-                              askIp(url)
-                          }
-                      }
-                  }.start()
-              }
-
-              private fun askIp(url: String?) {
-                  val et = EditText(this).apply {
-                      hint = "Ex: 192.168.0.15"
-                      inputType = InputType.TYPE_CLASS_TEXT
-                      setText(Store.rokuIp(this@PlayerActivity))
-                  }
-                  val box = LinearLayout(this).apply {
-                      setPadding(px(24), px(8), px(24), 0)
-                      addView(et, LinearLayout.LayoutParams(-1, -2))
-                  }
-                  AlertDialog.Builder(this)
-                      .setTitle("IP da Roku")
-                      .setMessage("Na Roku: Configurações → Rede → Sobre. Celular e Roku precisam estar no mesmo Wi-Fi.")
-                      .setView(box)
-                      .setPositiveButton("Salvar") { _, _ ->
-                          val ip = et.text.toString().trim()
-                          if (ip.isNotEmpty()) {
-                              Store.setRokuIp(this, ip)
-                              if (url != null) push(ip, url)
-                          }
-                      }
-                      .setNegativeButton("Cancelar", null)
-                      .show()
-              }
-
-              // Samsung / Chromecast: espelhamento de tela do sistema
-              private fun mirrorDialog() {
-                  AlertDialog.Builder(this)
-                      .setTitle("📡 Transmitir para a TV")
-                      .setMessage(
-                          "O app espelha a tela do celular na TV.\n\n" +
-                          "• Samsung: deslize o painel de atalhos e toque em Smart View. Escolha a sua TV.\n\n" +
-                          "• Chromecast: toque em Transmitir (Cast) no painel de atalhos e escolha o aparelho.\n\n" +
-                          "Dica: use o modo cinema ⛶ para o vídeo ocupar a tela toda."
-                      )
-                      .setPositiveButton("Abrir transmissão") { _, _ ->
-                          skipPip = true
-                          try {
-                              startActivity(Intent(Settings.ACTION_CAST_SETTINGS))
-                          } catch (e: Exception) {
-                              skipPip = false
-                              Toast.makeText(this, "Abra o painel de atalhos e toque em Smart View / Transmitir", Toast.LENGTH_LONG).show()
-                          }
-                      }
-                      .setNegativeButton("Fechar", null)
-                      .show()
-              }
-
-              override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
-                  super.onPictureInPictureModeChanged(isInPip, newConfig)
-                  if (isInPip) bar.visibility = View.GONE
-                  else if (!cinema && customView == null) bar.visibility = View.VISIBLE
-              }
-
-              @Deprecated("Deprecated in Java")
-              override fun onBackPressed() {
-                  when {
-                      customView != null -> exitFullscreen()
-                      cinema -> setCinema(false)
-                      else -> super.onBackPressed()
-                  }
-              }
-
-              override fun onPause() {
-                  super.onPause()
-                  if (!isInPictureInPictureMode) { web.onPause(); exo?.pause() }
-              }
-              override fun onResume() { super.onResume(); skipPip = false; web.onResume(); exo?.play() }
-              override fun onDestroy() {
-                  handler.removeCallbacksAndMessages(null)
-                  stopNative()
-                  (web.parent as? ViewGroup)?.removeView(web)
-                  web.destroy()
-                  super.onDestroy()
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Roku.kt")"
-          cat > "app/src/main/java/com/canais/tv/Roku.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.content.Context
-          import android.net.wifi.WifiManager
-
-          // Controle da Roku pela rede local (protocolo ECP, porta 8060)
-          object Roku {
-              // Procura a Roku na rede (SSDP). Devolve o IP ou null.
-              fun discover(ctx: Context): String? {
-                  val wm = ctx.applicationContext.getSystemService(WifiManager::class.java)
-                  val lock = wm?.createMulticastLock("roku")?.apply { setReferenceCounted(false); acquire() }
-                  var sock: java.net.DatagramSocket? = null
-                  try {
-                      val msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
-                          "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: roku:ecp\r\n\r\n").toByteArray()
-                      sock = java.net.DatagramSocket()
-                      sock.soTimeout = 3000
-                      sock.send(java.net.DatagramPacket(msg, msg.size, java.net.InetAddress.getByName("239.255.255.250"), 1900))
-                      val buf = ByteArray(2048)
-                      val end = System.currentTimeMillis() + 3000
-                      val re = Regex("LOCATION:\\s*http://([0-9.]+):8060", RegexOption.IGNORE_CASE)
-                      while (System.currentTimeMillis() < end) {
-                          val p = java.net.DatagramPacket(buf, buf.size)
-                          sock.receive(p)
-                          val m = re.find(String(p.data, 0, p.length))
-                          if (m != null) return m.groupValues[1]
-                      }
-                  } catch (e: Exception) {
-                  } finally {
-                      sock?.close()
-                      try { lock?.release() } catch (e: Exception) { }
-                  }
-                  return null
-              }
-
-              private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
-
-              // Manda o link do vídeo (m3u8) para tocar na Roku ("Play on Roku")
-              fun play(ip: String, streamUrl: String, name: String) {
-                  val path = "/input/15985?t=v&u=" + enc(streamUrl) + "&k=(null)&videoName=" + enc(name) + "&videoFormat=hls"
-                  java.net.Socket().use { s ->
-                      s.connect(java.net.InetSocketAddress(ip, 8060), 4000)
-                      s.soTimeout = 4000
-                      val req = "POST " + path + " HTTP/1.1\r\nHost: " + ip + ":8060\r\n" +
-                          "Content-Length: 0\r\nConnection: close\r\n\r\n"
-                      s.getOutputStream().write(req.toByteArray())
-                      s.getOutputStream().flush()
-                      val status = s.getInputStream().bufferedReader().readLine()
-                          ?: throw java.io.IOException("sem resposta")
-                      if (!status.contains(" 200")) throw java.io.IOException(status)
-                  }
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Ui.kt")"
-          cat > "app/src/main/java/com/canais/tv/Ui.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.content.Context
-          import android.graphics.Color
-          import android.graphics.drawable.GradientDrawable
-          import android.view.MotionEvent
-          import android.view.View
-
-          object C {
-              val bg = Color.parseColor("#0B0B10")
-              val surface = Color.parseColor("#17171F")
-              val surface2 = Color.parseColor("#22222D")
-              val accent = Color.parseColor("#E50914")
-              val accent2 = Color.parseColor("#7C4DFF")
-              val text = Color.WHITE
-              val muted = Color.parseColor("#9A9AAE")
-              val live = Color.parseColor("#FF4D4D")
-          }
-
-          fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-          fun Context.dpf(v: Int): Float = v * resources.displayMetrics.density
-
-          fun Context.shape(color: Int, radius: Int): GradientDrawable =
-              GradientDrawable().apply {
-                  setColor(color)
-                  cornerRadius = dpf(radius)
-              }
-
-          fun Context.gradient(
-              c1: Int, c2: Int, radius: Int,
-              orientation: GradientDrawable.Orientation = GradientDrawable.Orientation.TL_BR
-          ): GradientDrawable =
-              GradientDrawable(orientation, intArrayOf(c1, c2)).apply { cornerRadius = dpf(radius) }
-
-          // efeito de "afundar" ao tocar
-          fun View.press() {
-              setOnTouchListener { v, e ->
-                  when (e.action) {
-                      MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
-                      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                  }
-                  false
-              }
-          }
-
-          data class Brand(val label: String, val num: String, val c1: Int, val c2: Int, val fg: Int)
-
-          fun brandOf(name: String): Brand {
-              val n = name.lowercase()
-              val num = name.filter { it.isDigit() }
-              fun p(h: String) = Color.parseColor(h)
-              val w = Color.WHITE
-              return when {
-                  n.startsWith("espn") -> Brand("ESPN", num, p("#E4002B"), p("#6B0014"), w)
-                  n.startsWith("ufc") -> Brand("UFC", "", p("#D20A0A"), p("#2A0000"), w)
-                  n.startsWith("paramount") -> Brand("Paramount+", "", p("#0A6CFF"), p("#00206B"), w)
-                  n.startsWith("max") -> Brand("MAX", num, p("#3A28FF"), p("#0A0A55"), w)
-                  n.startsWith("combate") -> Brand("COMBATE", "", p("#FF1F2D"), p("#1A0003"), w)
-                  n.startsWith("disney") -> Brand("Disney+", num, p("#1746D6"), p("#081A5C"), w)
-                  n.startsWith("premiere") -> Brand("PREMIERE", num, p("#0E9F4A"), p("#02200E"), w)
-                  n.startsWith("sportv") -> Brand("SporTV", num, p("#26C96B"), p("#005A2B"), w)
-                  n.startsWith("caz") -> Brand("CAZÉTV", num, p("#FFD400"), p("#8A6A00"), p("#141414"))
-                  else -> Brand(name.take(8).uppercase(), "", p("#4A4A66"), p("#16161F"), w)
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Warm.kt")"
-          cat > "app/src/main/java/com/canais/tv/Warm.kt" <<'EOF'
-          package com.canais.tv
-
-          import android.content.Context
-          import android.webkit.WebView
-
-          // Mantém um WebView vazio vivo: o motor do navegador já fica carregado quando você abre um canal
-          object Warm {
-              private var wv: WebView? = null
-
-              fun init(ctx: Context) {
-                  if (wv != null) return
-                  try {
-                      wv = WebView(ctx).apply {
-                          settings.javaScriptEnabled = true
-                          loadUrl("about:blank")
-                      }
-                  } catch (e: Exception) { }
-              }
-          }
-          EOF
-          mkdir -p "$(dirname "app/src/main/res/drawable/ic_bg_grad.xml")"
-          cat > "app/src/main/res/drawable/ic_bg_grad.xml" <<'EOF'
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <gradient android:startColor="#E50914" android:endColor="#7C4DFF" android:angle="315" />
-          </shape>
-          EOF
-          mkdir -p "$(dirname "app/src/main/res/drawable/ic_fg.xml")"
-          cat > "app/src/main/res/drawable/ic_fg.xml" <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#FFFFFF" android:pathData="M42,34L42,74L76,54Z" />
-          </vector>
-          EOF
-          mkdir -p "$(dirname "app/src/main/res/mipmap-anydpi/ic_launcher.xml")"
-          cat > "app/src/main/res/mipmap-anydpi/ic_launcher.xml" <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_bg_grad" />
-              <foreground android:drawable="@drawable/ic_fg" />
-          </adaptive-icon>
-          EOF
-          mkdir -p "$(dirname "app/src/main/res/values-v31/styles.xml")"
-          cat > "app/src/main/res/values-v31/styles.xml" <<'EOF'
-          <resources>
-              <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <item name="android:statusBarColor">#0B0B10</item>
-                  <item name="android:navigationBarColor">#17171F</item>
-                  <item name="android:windowBackground">#0B0B10</item>
-                  <item name="android:windowSplashScreenBackground">#0B0B10</item>
-                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
-                  <item name="android:windowSplashScreenIconBackgroundColor">#E50914</item>
-              </style>
-          </resources>
-          EOF
-          mkdir -p "$(dirname "app/src/main/res/values/styles.xml")"
-          cat > "app/src/main/res/values/styles.xml" <<'EOF'
-          <resources>
-              <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <item name="android:statusBarColor">#0B0B10</item>
-                  <item name="android:navigationBarColor">#17171F</item>
-                  <item name="android:windowBackground">#0B0B10</item>
-              </style>
-          </resources>
-          EOF
-          mkdir -p "$(dirname "build.gradle.kts")"
-          cat > "build.gradle.kts" <<'EOF'
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
-          EOF
-          mkdir -p "$(dirname "gradle.properties")"
-          cat > "gradle.properties" <<'EOF'
-          android.useAndroidX=true
-      
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Aceitar licencas do Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CanaisTV-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
