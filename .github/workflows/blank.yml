@@ -14,6 +14,11 @@ jobs:
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
           }
+          dependencies {
+              implementation("androidx.media3:media3-exoplayer:1.3.1")
+              implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
+          }
+
           android {
               namespace = "com.canais.tv"
               compileSdk = 34
@@ -1250,6 +1255,7 @@ jobs:
           import android.text.InputType
           import android.util.Rational
           import android.view.Gravity
+          import android.view.SurfaceView
           import android.view.View
           import android.view.ViewGroup
           import android.view.WindowInsets
@@ -1262,6 +1268,12 @@ jobs:
           import android.widget.LinearLayout
           import android.widget.TextView
           import android.widget.Toast
+          import androidx.media3.common.MediaItem
+          import androidx.media3.common.PlaybackException
+          import androidx.media3.common.Player
+          import androidx.media3.datasource.DefaultHttpDataSource
+          import androidx.media3.exoplayer.ExoPlayer
+          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
           import java.io.ByteArrayInputStream
 
           class PlayerActivity : Activity() {
@@ -1278,6 +1290,27 @@ jobs:
               private var skipPip = false
               @Volatile private var lastStream: String? = null
               private val handler = Handler(Looper.getMainLooper())
+              private var exo: ExoPlayer? = null
+              private var nativeView: SurfaceView? = null
+              private var autoTried = false
+              private var polls = 0
+
+              // Se a página do site mostrar o erro do player, troca sozinho para o player nativo
+              private val checkErr = object : Runnable {
+                  override fun run() {
+                      if (exo != null || polls++ > 12) return
+                      web.evaluateJavascript(
+                          "(function(){try{return (document.body.innerText||'').indexOf('manifestLoadError')>=0}catch(e){return false}})()"
+                      ) { r ->
+                          if (r == "true" && lastStream != null && exo == null && !autoTried) {
+                              autoTried = true
+                              toast("Player do site falhou — abrindo o player nativo…")
+                              playNative()
+                          }
+                      }
+                      handler.postDelayed(this, 2500)
+                  }
+              }
               private val blockedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
               private val failedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
 
@@ -1367,6 +1400,7 @@ jobs:
                   )
                   add("◀") { loadChannel(index - 1) }
                   add("⟳") { web.reload() }
+                  add("⚡") { if (exo != null) loadChannel(index) else playNative() }
                   add("⛶") { setCinema(true) }
                   add("PiP") { enterPip() }
                   add("📡") { castMenu() }
@@ -1439,6 +1473,9 @@ jobs:
                           if (adOn) v.evaluateJavascript(AdBlock.SCRIPT, null)
                           handler.removeCallbacks(hideLoading)
                           handler.postDelayed(hideLoading, 2500)
+                          polls = 0
+                          handler.removeCallbacks(checkErr)
+                          handler.postDelayed(checkErr, 3000)
                       }
 
                       override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) {
@@ -1500,6 +1537,9 @@ jobs:
                   index = (i + channels.size) % channels.size
                   val c = channels[index]
                   host = Uri.parse(c.url).host ?: ""
+                  stopNative()
+                  autoTried = false
+                  web.visibility = View.VISIBLE
                   Store.setLast(this, index)
                   Store.pushRecent(this, c.url)
                   lastStream = null
@@ -1577,6 +1617,56 @@ jobs:
                           }
                       }
                       .show()
+              }
+
+              // Player nativo (ExoPlayer): toca o link m3u8 direto, com Referer/Origin do site, sem página e sem anúncios
+              private fun playNative() {
+                  val url = lastStream
+                  if (url == null) { toast("Espere o vídeo tentar carregar para capturar o link"); return }
+                  stopNative()
+                  val origin = "https://" + host
+                  val ds = DefaultHttpDataSource.Factory()
+                      .setAllowCrossProtocolRedirects(true)
+                      .setUserAgent("Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                      .setDefaultRequestProperties(mapOf("Referer" to origin + "/", "Origin" to origin))
+                  val player = ExoPlayer.Builder(this)
+                      .setMediaSourceFactory(DefaultMediaSourceFactory(ds))
+                      .build()
+                  val sv = SurfaceView(this)
+                  sv.setOnClickListener { setCinema(!cinema) }
+                  area.addView(sv, area.indexOfChild(loadingView), FrameLayout.LayoutParams(-1, -1))
+                  player.setVideoSurfaceView(sv)
+                  player.addListener(object : Player.Listener {
+                      override fun onPlaybackStateChanged(state: Int) {
+                          if (state == Player.STATE_READY) {
+                              handler.removeCallbacks(hideLoading)
+                              loadingView.visibility = View.GONE
+                          }
+                      }
+
+                      override fun onPlayerError(error: PlaybackException) {
+                          loadingView.visibility = View.GONE
+                          note(failedLog, "nativo " + error.errorCodeName)
+                          toast("Player nativo falhou (" + error.errorCodeName + "). Veja 📡 → Diagnóstico.")
+                      }
+                  })
+                  player.setMediaItem(MediaItem.fromUri(url))
+                  player.prepare()
+                  player.playWhenReady = true
+                  exo = player
+                  nativeView = sv
+                  web.loadUrl("about:blank")
+                  web.visibility = View.GONE
+                  loadingView.visibility = View.VISIBLE
+                  handler.removeCallbacks(hideLoading)
+                  handler.postDelayed(hideLoading, 20000)
+              }
+
+              private fun stopNative() {
+                  exo?.release()
+                  exo = null
+                  nativeView?.let { area.removeView(it) }
+                  nativeView = null
               }
 
               private fun diag() {
@@ -1699,11 +1789,12 @@ jobs:
 
               override fun onPause() {
                   super.onPause()
-                  if (!isInPictureInPictureMode) web.onPause()
+                  if (!isInPictureInPictureMode) { web.onPause(); exo?.pause() }
               }
-              override fun onResume() { super.onResume(); skipPip = false; web.onResume() }
+              override fun onResume() { super.onResume(); skipPip = false; web.onResume(); exo?.play() }
               override fun onDestroy() {
                   handler.removeCallbacksAndMessages(null)
+                  stopNative()
                   (web.parent as? ViewGroup)?.removeView(web)
                   web.destroy()
                   super.onDestroy()
@@ -1908,27 +1999,5 @@ jobs:
           EOF
           mkdir -p "$(dirname "gradle.properties")"
           cat > "gradle.properties" <<'EOF'
-          android.useAndroidX=false
-          org.gradle.jvmargs=-Xmx2g
-          EOF
-          mkdir -p "$(dirname "settings.gradle.kts")"
-          cat > "settings.gradle.kts" <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "CanaisTV"
-          include(":app")
-          EOF
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Aceitar licencas do Android
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-      - run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CanaisTV-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          android.useAndroidX=true
+      
