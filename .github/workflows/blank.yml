@@ -139,13 +139,29 @@ jobs:
 
           data class TodayItem(
               val live: Boolean,
+              val finished: Boolean,
               val day: String,
               val time: String,
               val title: String,
               val sortKey: String,
               val channels: List<String>,
               val startMillis: Long,
-          )
+              val score: String,
+              val clock: String,
+          ) {
+              val label: String
+                  get() = when {
+                      live -> "● AO VIVO" + (if (clock.isNotBlank()) " · " + clock else "")
+                      finished -> "Encerrado"
+                      else -> day + " · " + time
+                  }
+              val short: String
+                  get() = when {
+                      live -> "ao vivo"
+                      finished -> "encerrado"
+                      else -> time
+                  }
+          }
 
           object Store {
               val channels: List<Channel> = listOf(
@@ -205,8 +221,12 @@ jobs:
 
               private fun httpGet(u: String): String {
                   val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
-                  conn.connectTimeout = 8000
+                  conn.connectTimeout = 6000
                   conn.readTimeout = 8000
+                  conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                  conn.setRequestProperty("Accept", "application/json")
+                  val code = conn.responseCode
+                  if (code != 200) throw java.io.IOException("HTTP " + code)
                   return conn.inputStream.bufferedReader().use { it.readText() }
               }
 
@@ -239,49 +259,119 @@ jobs:
                   }
               }
 
+              @Volatile var todayError = ""
+
+              private fun parseEvents(
+                  evs: org.json.JSONArray, isUfc: Boolean, now: java.time.LocalDate,
+                  seen: MutableSet<String>, out: MutableList<TodayItem>
+              ): Int {
+                  var added = 0
+                  for (i in 0 until evs.length()) {
+                      val e = evs.getJSONObject(i)
+                      val st = e.optJSONObject("status")
+                      val state = st?.optJSONObject("type")?.optString("state") ?: "pre"
+                      val iso = e.optString("date")
+                      var z0: java.time.ZonedDateTime? = null
+                      try {
+                          z0 = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(java.time.ZoneId.systemDefault())
+                      } catch (x: Exception) { }
+                      val z = z0
+                      val ld = z?.toLocalDate()
+                      // jogos de hoje e de amanhã (pelo seu fuso), mais qualquer jogo ao vivo
+                      val keep = state == "in" || (ld != null && (ld == now || ld == now.plusDays(1)))
+                      if (!keep) continue
+                      val key = e.optString("id").ifEmpty { e.optString("name") } + iso
+                      if (!seen.add(key)) continue
+
+                      val comps = e.optJSONArray("competitions")
+                      val comp = comps?.optJSONObject(if (isUfc) comps.length() - 1 else 0)
+                      val cs = comp?.optJSONArray("competitors")
+                      var title = e.optString("name")
+                      var score = ""
+                      if (cs != null && cs.length() == 2) {
+                          val c0 = cs.getJSONObject(0)
+                          val c1 = cs.getJSONObject(1)
+                          val a = nm(c0)
+                          val b = nm(c1)
+                          if (a.isNotEmpty() && b.isNotEmpty()) title = a + " x " + b
+                          val sa = c0.optString("score")
+                          val sb = c1.optString("score")
+                          if (state != "pre" && sa.isNotEmpty() && sb.isNotEmpty()) score = sa + " x " + sb
+                      }
+                      val names = LinkedHashSet<String>()
+                      collect(comp, names)
+                      collect(e, names)
+                      out.add(
+                          TodayItem(
+                              live = state == "in",
+                              finished = state == "post",
+                              day = if (z != null) dayLabel(z) else "",
+                              time = z?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: "",
+                              title = title,
+                              sortKey = iso,
+                              channels = names.toList(),
+                              startMillis = z?.toInstant()?.toEpochMilli() ?: 0L,
+                              score = score,
+                              clock = if (state == "in") (st?.optString("displayClock") ?: "") else "",
+                          )
+                      )
+                      added++
+                  }
+                  return added
+              }
+
               fun fetchToday(done: () -> Unit) {
                   Thread {
                       val fmt = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
                       val now = java.time.LocalDate.now()
-                      val range = now.format(fmt) + "-" + now.plusDays(1).format(fmt)
                       val out = ArrayList<TodayItem>()
-                      val sources = listOf(
-                          Pair("https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?region=br&lang=pt&dates=" + range, true),
-                          Pair("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?region=br&lang=pt&limit=400&dates=" + range, false),
-                      )
-                      for ((src, isUfc) in sources) {
-                          try {
-                              val evs = JSONObject(httpGet(src)).optJSONArray("events") ?: continue
-                              for (i in 0 until evs.length()) {
-                                  val e = evs.getJSONObject(i)
-                                  val state = e.optJSONObject("status")?.optJSONObject("type")?.optString("state") ?: "pre"
-                                  if (state == "post") continue
-                                  val comps = e.optJSONArray("competitions")
-                                  val comp = comps?.optJSONObject(if (isUfc) comps.length() - 1 else 0)
-                                  val cs = comp?.optJSONArray("competitors")
-                                  var title = e.optString("name")
-                                  if (cs != null && cs.length() == 2) {
-                                      val a = nm(cs.getJSONObject(0)); val b = nm(cs.getJSONObject(1))
-                                      if (a.isNotEmpty() && b.isNotEmpty()) title = a + " x " + b
-                                  }
-                                  val names = LinkedHashSet<String>()
-                                  collect(comp, names)
-                                  collect(e, names)
-                                  val iso = e.optString("date")
-                                  var day = ""
-                                  var time = ""
-                                  var start = 0L
+                      val errors = ArrayList<String>()
+                      val seen = HashSet<String>()
+                      var offline = false
+                      var soccer = 0
+                      val base = "https://site.api.espn.com/apis/site/v2/sports/"
+
+                      fun load(label: String, path: String, isUfc: Boolean, withParams: Boolean) {
+                          for (n in -1..1) {
+                              if (offline) return
+                              val d = now.plusDays(n.toLong()).format(fmt)
+                              val urls = if (withParams)
+                                  listOf(base + path + "/scoreboard?region=br&lang=pt&limit=300&dates=" + d,
+                                         base + path + "/scoreboard?dates=" + d)
+                              else listOf(base + path + "/scoreboard?dates=" + d)
+                              for (u in urls) {
                                   try {
-                                      val z = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(java.time.ZoneId.systemDefault())
-                                      start = z.toInstant().toEpochMilli()
-                                      day = dayLabel(z)
-                                      time = z.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-                                  } catch (x: Exception) { }
-                                  out.add(TodayItem(state == "in", day, time, title, iso, names.toList(), start))
+                                      val evs = JSONObject(httpGet(u)).optJSONArray("events")
+                                      if (evs != null) {
+                                          val c = parseEvents(evs, isUfc, now, seen, out)
+                                          if (!isUfc) soccer += c
+                                      }
+                                      break
+                                  } catch (x: java.net.UnknownHostException) {
+                                      offline = true
+                                      errors.add("sem internet")
+                                      break
+                                  } catch (x: Exception) {
+                                      errors.add(label + ": " + (x.message ?: "erro"))
+                                  }
                               }
-                          } catch (x: Exception) { /* sem internet ou API mudou: ignora */ }
+                          }
                       }
-                      today = out.sortedWith(compareBy({ !it.live }, { it.channels.isEmpty() }, { it.sortKey })).take(40)
+
+                      load("lutas", "mma/ufc", true, true)
+                      load("futebol", "soccer/all", false, true)
+                      // plano B: principais campeonatos, um por um
+                      if (soccer == 0 && !offline) {
+                          for (lg in listOf("uefa.champions", "uefa.europa", "bra.1", "bra.copa_do_brasil",
+                              "conmebol.libertadores", "conmebol.sudamericana", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1")) {
+                              load("liga", "soccer/" + lg, false, false)
+                          }
+                      }
+
+                      today = out.sortedWith(
+                          compareBy<TodayItem>({ !it.live }, { it.finished }, { it.channels.isEmpty() }, { it.sortKey })
+                      ).take(60)
+                      todayError = if (out.isEmpty()) errors.distinct().take(3).joinToString("; ") else ""
                       todayLoaded = true
                       done()
                   }.start()
@@ -315,6 +405,16 @@ jobs:
                       n.startsWith("paramount") -> "Paramount+"
                       else -> "Outros"
                   }
+              }
+
+              fun recents(c: Context): List<String> =
+                  (prefs(c).getString("recent", "") ?: "").split("\n").filter { it.isNotBlank() }
+
+              fun pushRecent(c: Context, url: String) {
+                  val l = ArrayList<String>()
+                  l.add(url)
+                  l.addAll(recents(c).filter { it != url })
+                  prefs(c).edit().putString("recent", l.take(10).joinToString("\n")).apply()
               }
 
               fun rokuIp(c: Context): String = prefs(c).getString("roku", "") ?: ""
@@ -369,341 +469,697 @@ jobs:
           import android.content.pm.PackageManager
           import android.graphics.Color
           import android.graphics.Typeface
-          import android.graphics.drawable.ColorDrawable
           import android.graphics.drawable.GradientDrawable
           import android.os.Build
           import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
           import android.text.Editable
+          import android.text.SpannableString
+          import android.text.TextUtils
           import android.text.TextWatcher
+          import android.text.style.RelativeSizeSpan
           import android.view.Gravity
           import android.view.View
-          import android.view.ViewGroup
           import android.widget.*
 
           class MainActivity : Activity() {
               private lateinit var all: List<Channel>
-              private val shown = ArrayList<Channel>()
-              private lateinit var adapter: ArrayAdapter<Channel>
-              private lateinit var todayRow: LinearLayout
-              private lateinit var todayBox: LinearLayout
-              private lateinit var resume: TextView
-              private val chipViews = LinkedHashMap<String, TextView>()
+              private lateinit var content: FrameLayout
+              private lateinit var navItems: List<TextView>
+              private lateinit var adTv: TextView
+              private var tab = 0
+              private val handler = Handler(Looper.getMainLooper())
+              private var heroItems: List<TodayItem> = emptyList()
+              private var heroIdx = 0
+              private var heroRoot: FrameLayout? = null
+              private var resultsBox: LinearLayout? = null
               private var query = ""
               private var chip = "Todos"
 
-              private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
+              private val bold = Typeface.DEFAULT_BOLD
+
+              private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
 
               private fun open(ch: Channel) {
                   startActivity(Intent(this, PlayerActivity::class.java).putExtra("index", all.indexOf(ch)))
               }
 
-              private fun round(color: String, r: Int) = GradientDrawable().apply {
-                  setColor(Color.parseColor(color))
-                  cornerRadius = px(r).toFloat()
-              }
-
-              // Selo colorido de cada canal: texto, cor de fundo e cor do texto
-              private fun badge(name: String): Triple<String, Int, Int> {
-                  val n = name.lowercase()
-                  val num = name.filter { it.isDigit() }
-                  fun t(brand: String) = if (num.isEmpty()) brand else brand + "\n" + num
-                  val w = Color.WHITE
-                  return when {
-                      n.startsWith("espn") -> Triple(t("ESPN"), Color.parseColor("#D00000"), w)
-                      n.startsWith("ufc") -> Triple("UFC", Color.parseColor("#B30000"), w)
-                      n.startsWith("paramount") -> Triple("P+", Color.parseColor("#0064FF"), w)
-                      n.startsWith("max") -> Triple(t("MAX"), Color.parseColor("#002BE7"), w)
-                      n.startsWith("combate") -> Triple("COMBATE", Color.parseColor("#E30613"), w)
-                      n.startsWith("disney") -> Triple(t("D+"), Color.parseColor("#113CCF"), w)
-                      n.startsWith("premiere") -> Triple(t("PRE"), Color.parseColor("#0B7A3B"), w)
-                      n.startsWith("sportv") -> Triple(t("SPORTV"), Color.parseColor("#00A650"), w)
-                      n.startsWith("caz") -> Triple(t("CAZÉ"), Color.parseColor("#FFD400"), Color.BLACK)
-                      else -> Triple(name.take(3).uppercase(), Color.DKGRAY, w)
-                  }
-              }
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   all = Store.load(this)
-
                   val root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(Color.parseColor("#121212"))
+                      setBackgroundColor(C.bg)
                   }
+                  root.addView(topBar())
+                  content = FrameLayout(this)
+                  root.addView(content, lp(-1, 0, 1f))
+                  root.addView(bottomNav())
+                  setContentView(root)
+                  render()
+              }
 
-                  val header = LinearLayout(this).apply {
+              // ---------------- estrutura: topo, navegação, troca de abas ----------------
+              private fun topBar(): View {
+                  val bar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
-                      setPadding(px(20), px(24), px(20), px(8))
+                      setPadding(dp(16), dp(12), dp(16), dp(10))
                   }
-                  header.addView(TextView(this).apply {
-                      text = "Canais TV"
-                      textSize = 26f
-                      setTextColor(Color.WHITE)
-                  }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                  header.addView(Switch(this).apply {
-                      text = "AdBlock  "
-                      setTextColor(Color.WHITE)
-                      isChecked = Store.adblock(this@MainActivity)
-                      setOnCheckedChangeListener { _, on -> Store.setAdblock(this@MainActivity, on) }
-                  })
-                  root.addView(header)
-
-                  // Pesquisa
-                  val search = EditText(this).apply {
-                      hint = "🔍 Pesquisar canais"
-                      setHintTextColor(Color.GRAY)
-                      setTextColor(Color.WHITE)
+                  bar.addView(TextView(this).apply {
+                      text = "▶"
                       textSize = 16f
-                      isSingleLine = true
-                      setPadding(px(18), px(12), px(18), px(12))
-                      background = round("#1E1E1E", 24)
-                  }
-                  root.addView(search, LinearLayout.LayoutParams(-1, -2).apply {
-                      setMargins(px(16), px(4), px(16), px(10))
-                  })
-
-                  // Continuar assistindo
-                  resume = TextView(this).apply {
-                      textSize = 15f
                       setTextColor(Color.WHITE)
-                      setPadding(px(18), px(12), px(18), px(12))
-                      background = round("#2A1215", 14)
-                      visibility = View.GONE
-                      setOnClickListener {
-                          val i = Store.lastIndex(this@MainActivity)
-                          if (i in all.indices) open(all[i])
-                      }
-                  }
-                  root.addView(resume, LinearLayout.LayoutParams(-1, -2).apply {
-                      setMargins(px(16), 0, px(16), px(10))
-                  })
-
-                  // Categorias
-                  val chipRow = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setPadding(px(16), 0, px(16), px(10))
-                  }
-                  val chipNames = listOf("Todos", "⭐ Favoritos", "ESPN", "Max", "Disney+", "Premiere", "SporTV", "CazéTV", "Lutas", "Paramount+")
-                  for (name in chipNames) {
-                      val tv = TextView(this).apply {
-                          text = name
-                          textSize = 14f
-                          setPadding(px(14), px(8), px(14), px(8))
-                          setOnClickListener { chip = name; styleChips(); refilter() }
-                      }
-                      chipViews[name] = tv
-                      chipRow.addView(tv, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, px(8), 0) })
-                  }
-                  root.addView(HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false
-                      addView(chipRow)
-                  })
-                  styleChips()
-
-                  // Jogos de hoje
-                  todayBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  todayBox.addView(TextView(this).apply {
-                      text = "Jogos de hoje · toque para abrir o canal ou criar lembrete"
-                      textSize = 13f
-                      setTextColor(Color.GRAY)
-                      setPadding(px(20), 0, px(20), px(6))
-                  })
-                  todayRow = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setPadding(px(16), 0, px(16), px(10))
-                  }
-                  todayBox.addView(HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false
-                      addView(todayRow)
-                  })
-                  root.addView(todayBox)
-                  refreshToday()
-
-                  // Lista de canais
-                  val list = ListView(this).apply {
-                      divider = ColorDrawable(Color.TRANSPARENT)
-                      dividerHeight = px(10)
-                      setPadding(px(16), px(4), px(16), px(16))
-                      clipToPadding = false
-                  }
-                  adapter = object : ArrayAdapter<Channel>(this, 0, shown) {
-                      override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                          val c = getItem(position)!!
-                          val g = Store.gamesFor(c).firstOrNull()
-                          val fav = Store.isFav(this@MainActivity, c)
-                          val row = LinearLayout(this@MainActivity).apply {
-                              orientation = LinearLayout.HORIZONTAL
-                              gravity = Gravity.CENTER_VERTICAL
-                              setPadding(px(14), px(12), px(8), px(12))
-                              background = round("#1E1E1E", 14)
-                          }
-                          val (label, bg, fg) = badge(c.name)
-                          row.addView(TextView(this@MainActivity).apply {
-                              text = label
-                              textSize = 11f
-                              typeface = Typeface.DEFAULT_BOLD
-                              gravity = Gravity.CENTER
-                              setTextColor(fg)
-                              background = GradientDrawable().apply {
-                                  setColor(bg)
-                                  cornerRadius = px(12).toFloat()
-                              }
-                          }, LinearLayout.LayoutParams(px(56), px(56)))
-                          val col = LinearLayout(this@MainActivity).apply {
-                              orientation = LinearLayout.VERTICAL
-                              setPadding(px(14), 0, 0, 0)
-                          }
-                          col.addView(TextView(this@MainActivity).apply {
-                              text = c.name
-                              textSize = 18f
-                              setTextColor(Color.WHITE)
-                          })
-                          col.addView(TextView(this@MainActivity).apply {
-                              text = when {
-                                  g == null -> "Sem jogo informado"
-                                  g.live -> "🔴 AO VIVO · ${g.title}"
-                                  else -> "${g.day} ${g.time} · ${g.title}"
-                              }
-                              textSize = 13f
-                              setTextColor(
-                                  when {
-                                      g == null -> Color.GRAY
-                                      g.live -> Color.parseColor("#FF6B6B")
-                                      else -> Color.parseColor("#9DB7FF")
-                                  }
-                              )
-                              setPadding(0, px(4), 0, 0)
-                          })
-                          row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-                          row.addView(TextView(this@MainActivity).apply {
-                              text = if (fav) "★" else "☆"
-                              textSize = 26f
-                              setTextColor(if (fav) Color.parseColor("#FFC107") else Color.GRAY)
-                              setPadding(px(12), px(6), px(8), px(6))
-                              setOnClickListener {
-                                  Store.toggleFav(this@MainActivity, c)
-                                  refilter()
-                              }
-                          })
-                          return row
-                      }
-                  }
-                  list.adapter = adapter
-                  list.setOnItemClickListener { _, _, pos, _ -> open(shown[pos]) }
-                  val empty = TextView(this).apply {
-                      text = "Nenhum canal encontrado"
-                      setTextColor(Color.GRAY)
                       gravity = Gravity.CENTER
-                  }
-                  root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-                  root.addView(empty, LinearLayout.LayoutParams(-1, 0, 1f))
-                  list.emptyView = empty
-
-                  search.addTextChangedListener(object : TextWatcher {
-                      override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                      override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                      override fun afterTextChanged(s: Editable?) {
-                          query = s?.toString() ?: ""
-                          refilter()
+                      background = gradient(C.accent, C.accent2, 10)
+                  }, lp(dp(34), dp(34)))
+                  bar.addView(TextView(this).apply {
+                      text = "Canais TV"
+                      textSize = 20f
+                      typeface = bold
+                      setTextColor(C.text)
+                      setPadding(dp(10), 0, 0, 0)
+                  }, lp(0, -2, 1f))
+                  adTv = TextView(this).apply {
+                      textSize = 12f
+                      typeface = bold
+                      setPadding(dp(12), dp(7), dp(12), dp(7))
+                      setOnClickListener {
+                          Store.setAdblock(this@MainActivity, !Store.adblock(this@MainActivity))
+                          styleAd()
                       }
-                  })
-
-                  refilter()
-                  setContentView(root)
-              }
-
-              private fun styleChips() {
-                  for ((n, tv) in chipViews) {
-                      val sel = n == chip
-                      tv.setTextColor(if (sel) Color.WHITE else Color.parseColor("#BBBBBB"))
-                      tv.background = round(if (sel) "#E50914" else "#1E1E1E", 20)
+                      press()
                   }
+                  bar.addView(adTv)
+                  styleAd()
+                  return bar
               }
 
-              // pesquisa + categoria; favoritos sempre no topo
-              private fun refilter() {
-                  val n = Store.norm(query)
-                  val favs = Store.favorites(this)
-                  shown.clear()
-                  shown.addAll(
-                      all.filter { ch ->
-                          (n.isEmpty() || Store.norm(ch.name).contains(n)) && when (chip) {
-                              "Todos" -> true
-                              "⭐ Favoritos" -> favs.contains(ch.url)
-                              else -> Store.category(ch) == chip
-                          }
-                      }.sortedByDescending { favs.contains(it.url) }
-                  )
-                  adapter.notifyDataSetChanged()
-                  val browsing = n.isEmpty() && chip == "Todos"
-                  todayBox.visibility = if (browsing) View.VISIBLE else View.GONE
-                  val last = Store.lastIndex(this)
-                  if (last in all.indices && browsing) {
-                      resume.text = "▶  Continuar: " + all[last].name
-                      resume.visibility = View.VISIBLE
-                  } else resume.visibility = View.GONE
+              private fun styleAd() {
+                  val on = Store.adblock(this)
+                  adTv.text = if (on) "🛡 AdBlock ON" else "🛡 AdBlock OFF"
+                  adTv.setTextColor(if (on) Color.parseColor("#4ADE80") else C.muted)
+                  adTv.background = shape(if (on) Color.parseColor("#14301F") else C.surface2, 16)
+              }
+
+              private fun bottomNav(): View {
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setBackgroundColor(C.surface)
+                      setPadding(0, dp(4), 0, dp(4))
+                  }
+                  val defs = listOf("🏠" to "Início", "⚽" to "Jogos", "⭐" to "Favoritos", "🔍" to "Buscar")
+                  val items = ArrayList<TextView>()
+                  defs.forEachIndexed { i, d ->
+                      val sp = SpannableString(d.first + "\n" + d.second)
+                      sp.setSpan(RelativeSizeSpan(1.7f), 0, d.first.length, 0)
+                      val tv = TextView(this).apply {
+                          text = sp
+                          textSize = 11f
+                          gravity = Gravity.CENTER
+                          setPadding(0, dp(6), 0, dp(6))
+                          setOnClickListener { tab = i; render() }
+                      }
+                      items.add(tv)
+                      row.addView(tv, lp(0, -2, 1f))
+                  }
+                  navItems = items
+                  return row
+              }
+
+              private fun render() {
+                  handler.removeCallbacks(heroTick)
+                  heroRoot = null
+                  resultsBox = null
+                  navItems.forEachIndexed { i, tv -> tv.setTextColor(if (i == tab) C.accent else C.muted) }
+                  val v = when (tab) {
+                      0 -> homeTab()
+                      1 -> gamesTab()
+                      2 -> favsTab()
+                      else -> searchTab()
+                  }
+                  content.removeAllViews()
+                  content.addView(v, FrameLayout.LayoutParams(-1, -1))
+                  v.alpha = 0f
+                  v.animate().alpha(1f).setDuration(200).start()
               }
 
               override fun onResume() {
                   super.onResume()
-                  refilter()
+                  styleAd()
+                  render()
+                  val before = Store.today
                   Store.fetchToday {
                       runOnUiThread {
-                          refreshToday()
-                          adapter.notifyDataSetChanged()
+                          if (Store.today != before) {
+                              if (tab == 3) renderResults() else render()
+                          }
                       }
                   }
               }
 
-              private fun refreshToday() {
-                  todayRow.removeAllViews()
-                  val items = Store.today
-                  if (items.isEmpty()) {
-                      todayRow.addView(TextView(this).apply {
-                          text = if (Store.todayLoaded) "Nenhum jogo encontrado agora" else "Carregando jogos…"
-                          textSize = 13f
-                          setTextColor(Color.GRAY)
-                          setPadding(px(4), px(8), px(4), px(8))
-                      })
-                      return
+              override fun onPause() {
+                  super.onPause()
+                  handler.removeCallbacks(heroTick)
+              }
+
+              // ---------------- componentes ----------------
+              private fun scroll(inner: View) = ScrollView(this).apply {
+                  isVerticalScrollBarEnabled = false
+                  addView(inner)
+              }
+
+              private fun sectionTitle(t: String, pad: Int = 16) = TextView(this).apply {
+                  text = t
+                  textSize = 18f
+                  typeface = bold
+                  setTextColor(C.text)
+                  setPadding(dp(pad), 0, dp(pad), dp(10))
+              }
+
+              private fun note(t: String) = TextView(this).apply {
+                  text = t
+                  textSize = 14f
+                  setTextColor(C.muted)
+                  gravity = Gravity.CENTER
+                  setPadding(dp(24), dp(40), dp(24), dp(40))
+              }
+
+              private fun pill(label: String, bg: Int, fg: Int, onClick: () -> Unit) = TextView(this).apply {
+                  text = label
+                  textSize = 14f
+                  typeface = bold
+                  setTextColor(fg)
+                  setPadding(dp(18), dp(10), dp(18), dp(10))
+                  background = shape(bg, 22)
+                  setOnClickListener { onClick() }
+                  press()
+              }
+
+              // cartão vertical do canal (estilo pôster)
+              private fun poster(ch: Channel): View {
+                  val b = brandOf(ch.name)
+                  val g = Store.gamesFor(ch).firstOrNull { !it.finished }
+                  val card = FrameLayout(this).apply {
+                      background = gradient(b.c1, b.c2, 16)
+                      clipToOutline = true
+                      setOnClickListener { open(ch) }
+                      press()
                   }
-                  for (g in items) {
-                      val card = LinearLayout(this).apply {
+                  val lbl = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                  }
+                  lbl.addView(TextView(this).apply {
+                      text = b.label
+                      textSize = if (b.label.length <= 5) 22f else 15f
+                      typeface = bold
+                      setTextColor(b.fg)
+                      gravity = Gravity.CENTER
+                  })
+                  if (b.num.isNotEmpty()) lbl.addView(TextView(this).apply {
+                      text = b.num
+                      textSize = 34f
+                      typeface = bold
+                      setTextColor(b.fg)
+                  })
+                  card.addView(lbl, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(34) })
+
+                  val info = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(8), dp(18), dp(8), dp(8))
+                      background = GradientDrawable(
+                          GradientDrawable.Orientation.TOP_BOTTOM,
+                          intArrayOf(0x00000000, 0xCC000000.toInt())
+                      )
+                  }
+                  info.addView(TextView(this).apply {
+                      text = ch.name
+                      textSize = 12f
+                      typeface = bold
+                      setTextColor(Color.WHITE)
+                      maxLines = 1
+                      ellipsize = TextUtils.TruncateAt.END
+                  })
+                  info.addView(TextView(this).apply {
+                      text = when {
+                          g == null -> "—"
+                          g.live -> "● ao vivo · " + g.title
+                          else -> g.short + " · " + g.title
+                      }
+                      textSize = 10f
+                      setTextColor(if (g != null && g.live) C.live else Color.parseColor("#CCCCCC"))
+                      maxLines = 1
+                      ellipsize = TextUtils.TruncateAt.END
+                  })
+                  card.addView(info, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+
+                  if (g != null && g.live) card.addView(TextView(this).apply {
+                      text = "AO VIVO"
+                      textSize = 9f
+                      typeface = bold
+                      setTextColor(Color.WHITE)
+                      setPadding(dp(6), dp(3), dp(6), dp(3))
+                      background = shape(C.live, 6)
+                  }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                      setMargins(dp(8), dp(8), 0, 0)
+                  })
+
+                  val star = TextView(this).apply {
+                      textSize = 20f
+                      setPadding(dp(8), dp(6), dp(8), dp(6))
+                  }
+                  fun paintStar() {
+                      val f = Store.isFav(this, ch)
+                      star.text = if (f) "★" else "☆"
+                      star.setTextColor(if (f) Color.parseColor("#FFC107") else Color.parseColor("#CCFFFFFF"))
+                  }
+                  paintStar()
+                  star.setOnClickListener {
+                      Store.toggleFav(this, ch)
+                      paintStar()
+                      if (tab == 2) render()
+                  }
+                  card.addView(star, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+                  return card
+              }
+
+              private fun rail(title: String, items: List<Channel>): View? {
+                  if (items.isEmpty()) return null
+                  val box = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(0, 0, 0, dp(18))
+                  }
+                  box.addView(sectionTitle(title))
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(dp(16), 0, dp(16), dp(4))
+                  }
+                  items.forEach {
+                      row.addView(poster(it), lp(dp(118), dp(160)).apply { setMargins(0, 0, dp(10), 0) })
+                  }
+                  box.addView(HorizontalScrollView(this).apply {
+                      isHorizontalScrollBarEnabled = false
+                      addView(row)
+                  })
+                  return box
+              }
+
+              private fun grid(items: List<Channel>): View {
+                  val cols = 3
+                  val w = (resources.displayMetrics.widthPixels - dp(32) - dp(10) * (cols - 1)) / cols
+                  val h = (w * 1.35f).toInt()
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(4), dp(16), dp(16))
+                  }
+                  items.chunked(cols).forEach { chunk ->
+                      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                      chunk.forEachIndexed { i, ch ->
+                          row.addView(poster(ch), lp(w, h).apply {
+                              setMargins(0, 0, if (i < cols - 1) dp(10) else 0, dp(10))
+                          })
+                      }
+                      col.addView(row)
+                  }
+                  return col
+              }
+
+              private fun channelsLine(g: TodayItem) =
+                  (if (g.score.isNotBlank()) "⚽ " + g.score + "   " else "") +
+                      (if (g.channels.isEmpty()) "📺 canal não informado" else "📺 " + g.channels.joinToString(" · "))
+
+              private fun emptyMsg() =
+                  if (!Store.todayLoaded) "Carregando jogos…"
+                  else "Nenhum jogo encontrado" +
+                      (if (Store.todayError.isNotBlank()) "\n(" + Store.todayError + ")" else "")
+
+              // cartão de jogo (carrossel da tela inicial)
+              private fun gameCard(g: TodayItem): View {
+                  val ch = all.firstOrNull { Store.matches(g, it) }
+                  val b = if (ch != null) brandOf(ch.name) else null
+                  val card = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(14), dp(12), dp(14), dp(12))
+                      background = gradient(b?.c2 ?: C.surface, C.surface, 16, GradientDrawable.Orientation.LEFT_RIGHT)
+                      setOnClickListener { gameMenu(g) }
+                      press()
+                  }
+                  card.addView(TextView(this).apply {
+                      text = g.label
+                      textSize = 12f
+                      typeface = bold
+                      setTextColor(if (g.live) C.live else C.muted)
+                  })
+                  card.addView(TextView(this).apply {
+                      text = g.title
+                      textSize = 16f
+                      typeface = bold
+                      setTextColor(C.text)
+                      maxLines = 2
+                      ellipsize = TextUtils.TruncateAt.END
+                      setPadding(0, dp(6), 0, dp(6))
+                  })
+                  card.addView(TextView(this).apply {
+                      text = channelsLine(g)
+                      textSize = 12f
+                      setTextColor(if (ch != null) Color.parseColor("#8FB8FF") else C.muted)
+                      maxLines = 1
+                      ellipsize = TextUtils.TruncateAt.END
+                  })
+                  return card
+              }
+
+              // linha de jogo (aba Jogos)
+              private fun gameRow(g: TodayItem): View {
+                  val ch = all.firstOrNull { Store.matches(g, it) }
+                  val b = if (ch != null) brandOf(ch.name) else null
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(14), dp(12), dp(14), dp(12))
+                      background = gradient(b?.c2 ?: C.surface, C.surface, 16, GradientDrawable.Orientation.LEFT_RIGHT)
+                      setOnClickListener { gameMenu(g) }
+                      press()
+                  }
+                  val left = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER_HORIZONTAL
+                  }
+                  left.addView(TextView(this).apply {
+                      text = if (g.live) "AO VIVO" else if (g.finished) "FIM" else g.time
+                      textSize = if (g.live || g.finished) 12f else 20f
+                      typeface = bold
+                      setTextColor(if (g.live) C.live else C.text)
+                  })
+                  left.addView(TextView(this).apply {
+                      text = if (g.live) "agora" else g.day
+                      textSize = 11f
+                      setTextColor(C.muted)
+                  })
+                  row.addView(left, lp(dp(64), -2))
+                  val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  mid.addView(TextView(this).apply {
+                      text = g.title
+                      textSize = 16f
+                      typeface = bold
+                      setTextColor(C.text)
+                      maxLines = 2
+                      ellipsize = TextUtils.TruncateAt.END
+                  })
+                  mid.addView(TextView(this).apply {
+                      text = channelsLine(g)
+                      textSize = 12f
+                      setTextColor(if (ch != null) Color.parseColor("#8FB8FF") else C.muted)
+                      setPadding(0, dp(3), 0, 0)
+                  })
+                  row.addView(mid, lp(0, -2, 1f))
+                  row.addView(TextView(this).apply {
+                      text = if (ch != null) "▶" else "🔔"
+                      textSize = 20f
+                      setTextColor(C.text)
+                      setPadding(dp(10), 0, 0, 0)
+                  })
+                  return row
+              }
+
+              // ---------------- Destaque (hero) ----------------
+              private val heroTick = object : Runnable {
+                  override fun run() {
+                      val r = heroRoot
+                      if (r != null && heroItems.size > 1) {
+                          heroIdx = (heroIdx + 1) % heroItems.size
+                          r.animate().alpha(0f).setDuration(180).withEndAction {
+                              fillHero(r)
+                              r.animate().alpha(1f).setDuration(240).start()
+                          }.start()
+                          handler.postDelayed(this, 6500)
+                      }
+                  }
+              }
+
+              private fun fillHero(r: FrameLayout) {
+                  r.removeAllViews()
+                  r.clipToOutline = true
+                  if (heroItems.isEmpty()) { fallbackHero(r); return }
+                  val g = heroItems[heroIdx.coerceIn(0, heroItems.size - 1)]
+                  val ch = all.firstOrNull { Store.matches(g, it) }
+                  val b = if (ch != null) brandOf(ch.name) else null
+                  r.background = gradient(b?.c1 ?: C.accent, b?.c2 ?: Color.parseColor("#2B1670"), 22)
+
+                  if (b != null) r.addView(TextView(this).apply {
+                      text = (b.label + " " + b.num).trim()
+                      textSize = 44f
+                      typeface = bold
+                      setTextColor(Color.argb(46, 255, 255, 255))
+                      setPadding(0, dp(10), dp(18), 0)
+                  }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+
+                  r.addView(View(this).apply {
+                      background = GradientDrawable(
+                          GradientDrawable.Orientation.TOP_BOTTOM,
+                          intArrayOf(0x00000000, 0xB3000000.toInt())
+                      )
+                  }, FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM))
+
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(20), dp(16), dp(20), dp(18))
+                  }
+                  col.addView(TextView(this).apply {
+                      text = g.label
+                      textSize = 12f
+                      typeface = bold
+                      setTextColor(Color.WHITE)
+                      setPadding(dp(10), dp(4), dp(10), dp(4))
+                      background = shape(if (g.live) C.live else Color.argb(70, 255, 255, 255), 8)
+                  }, lp(-2, -2))
+                  col.addView(TextView(this).apply {
+                      text = g.title
+                      textSize = 24f
+                      typeface = bold
+                      setTextColor(Color.WHITE)
+                      maxLines = 2
+                      ellipsize = TextUtils.TruncateAt.END
+                      setPadding(0, dp(8), 0, dp(2))
+                  })
+                  col.addView(TextView(this).apply {
+                      text = channelsLine(g)
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#DDDDDD"))
+                  })
+                  val btns = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(0, dp(12), 0, 0)
+                  }
+                  if (ch != null) btns.addView(pill("▶  Assistir", Color.WHITE, Color.BLACK) { open(ch) })
+                  if (!g.live && !g.finished && g.startMillis > 0) btns.addView(
+                      pill("🔔  Lembrar", Color.argb(80, 255, 255, 255), Color.WHITE) { remind(g) },
+                      lp(-2, -2).apply { setMargins(if (ch != null) dp(10) else 0, 0, 0, 0) }
+                  )
+                  if (btns.childCount > 0) col.addView(btns)
+                  r.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+
+                  if (heroItems.size > 1) {
+                      val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                      heroItems.indices.forEach { i ->
+                          dots.addView(View(this).apply {
+                              background = shape(if (i == heroIdx) Color.WHITE else Color.argb(90, 255, 255, 255), 3)
+                          }, lp(if (i == heroIdx) dp(16) else dp(6), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
+                      }
+                      r.addView(dots, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                          setMargins(dp(20), dp(18), 0, 0)
+                      })
+                  }
+              }
+
+              private fun fallbackHero(r: FrameLayout) {
+                  r.background = gradient(C.accent, C.accent2, 22)
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(20), dp(16), dp(20), dp(18))
+                  }
+                  col.addView(TextView(this).apply {
+                      text = "Bem-vindo 👋"
+                      textSize = 26f
+                      typeface = bold
+                      setTextColor(Color.WHITE)
+                  })
+                  col.addView(TextView(this).apply {
+                      text = "Escolha um canal e assista ao vivo"
+                      textSize = 14f
+                      setTextColor(Color.parseColor("#EEEEEE"))
+                      setPadding(0, dp(4), 0, dp(12))
+                  })
+                  val last = Store.recents(this).firstNotNullOfOrNull { u -> all.firstOrNull { it.url == u } }
+                  if (last != null) col.addView(pill("▶  Continuar: " + last.name, Color.WHITE, Color.BLACK) { open(last) }, lp(-2, -2))
+                  r.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+              }
+
+              // ---------------- abas ----------------
+              private fun homeTab(): View {
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(0, dp(4), 0, dp(24))
+                  }
+                  heroItems = Store.today.filter { g -> !g.finished && all.any { Store.matches(g, it) } }
+                      .take(5)
+                      .ifEmpty { Store.today.filter { !it.finished }.take(5) }
+                      .ifEmpty { Store.today.take(5) }
+                  heroIdx = 0
+                  val hr = FrameLayout(this)
+                  heroRoot = hr
+                  fillHero(hr)
+                  col.addView(hr, lp(-1, dp(230)).apply { setMargins(dp(16), dp(4), dp(16), dp(18)) })
+                  if (heroItems.size > 1) handler.postDelayed(heroTick, 6500)
+
+                  fun add(v: View?) { if (v != null) col.addView(v) }
+                  val recents = Store.recents(this).mapNotNull { u -> all.firstOrNull { it.url == u } }
+                  add(rail("Continuar assistindo", recents))
+                  add(rail("🔴 Ao vivo agora", all.filter { Store.gamesFor(it).firstOrNull()?.live == true }))
+                  val favs = Store.favorites(this)
+                  add(rail("⭐ Favoritos", all.filter { favs.contains(it.url) }))
+
+                  if (Store.today.isEmpty()) {
+                      val box = LinearLayout(this).apply {
                           orientation = LinearLayout.VERTICAL
-                          setPadding(px(14), px(10), px(14), px(10))
-                          background = round("#1E1E1E", 12)
-                          setOnClickListener { gameMenu(g) }
+                          setPadding(0, 0, 0, dp(18))
                       }
-                      card.addView(TextView(this).apply {
-                          text = if (g.live) "🔴 AO VIVO" else "${g.day} · ${g.time}"
-                          textSize = 12f
-                          setTextColor(if (g.live) Color.parseColor("#FF6B6B") else Color.GRAY)
-                      })
-                      card.addView(TextView(this).apply {
-                          text = g.title
-                          textSize = 14f
-                          maxLines = 2
-                          maxWidth = px(190)
-                          setTextColor(Color.WHITE)
-                      })
-                      card.addView(TextView(this).apply {
-                          text = if (g.channels.isEmpty()) "📺 canal não informado" else "📺 " + g.channels.joinToString(", ")
-                          textSize = 12f
-                          maxWidth = px(190)
-                          setTextColor(if (g.channels.isEmpty()) Color.GRAY else Color.parseColor("#7CC4FF"))
-                          setPadding(0, px(4), 0, 0)
-                      })
-                      todayRow.addView(card, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, px(8), 0) })
+                      box.addView(sectionTitle("Jogos de hoje"))
+                      box.addView(note(emptyMsg()))
+                      box.addView(pill("↻  Tentar de novo", C.surface2, Color.WHITE) {
+                          Store.fetchToday { runOnUiThread { render() } }
+                      }, lp(-2, -2).apply { setMargins(dp(16), 0, 0, 0) })
+                      col.addView(box)
                   }
+                  if (Store.today.isNotEmpty()) {
+                      val box = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          setPadding(0, 0, 0, dp(18))
+                      }
+                      box.addView(sectionTitle("Jogos de hoje"))
+                      val row = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          setPadding(dp(16), 0, dp(16), dp(4))
+                      }
+                      Store.today.take(15).forEach {
+                          row.addView(gameCard(it), lp(dp(240), -2).apply { setMargins(0, 0, dp(10), 0) })
+                      }
+                      box.addView(HorizontalScrollView(this).apply {
+                          isHorizontalScrollBarEnabled = false
+                          addView(row)
+                      })
+                      col.addView(box)
+                  }
+                  for (cat in listOf("ESPN", "SporTV", "Premiere", "Max", "Disney+", "CazéTV", "Lutas", "Paramount+")) {
+                      add(rail(cat, all.filter { Store.category(it) == cat }))
+                  }
+                  return scroll(col)
               }
 
-              // toque em um jogo: abrir o canal ou criar lembrete
+              private fun gamesTab(): View {
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(8), dp(16), dp(24))
+                  }
+                  col.addView(sectionTitle("Jogos e lutas", 0))
+                  if (Store.today.isEmpty()) {
+                      col.addView(note(emptyMsg()))
+                  } else {
+                      Store.today.forEach {
+                          col.addView(gameRow(it), lp(-1, -2).apply { setMargins(0, 0, 0, dp(10)) })
+                      }
+                  }
+                  return scroll(col)
+              }
+
+              private fun favsTab(): View {
+                  val favs = Store.favorites(this)
+                  val list = all.filter { favs.contains(it.url) }
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(0, dp(8), 0, dp(16))
+                  }
+                  col.addView(sectionTitle("Favoritos"))
+                  if (list.isEmpty()) col.addView(note("Toque na ☆ de um canal para adicioná-lo aqui"))
+                  else col.addView(grid(list))
+                  return scroll(col)
+              }
+
+              private fun searchTab(): View {
+                  val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  val et = EditText(this).apply {
+                      hint = "🔍  Pesquisar canais"
+                      setHintTextColor(C.muted)
+                      setTextColor(C.text)
+                      textSize = 16f
+                      isSingleLine = true
+                      setPadding(dp(18), dp(12), dp(18), dp(12))
+                      background = shape(C.surface, 24)
+                      setText(query)
+                  }
+                  col.addView(et, lp(-1, -2).apply { setMargins(dp(16), dp(8), dp(16), dp(10)) })
+
+                  val chips = LinkedHashMap<String, TextView>()
+                  fun style() {
+                      for ((n, tv) in chips) {
+                          val sel = n == chip
+                          tv.setTextColor(if (sel) Color.WHITE else C.muted)
+                          tv.background = shape(if (sel) C.accent else C.surface, 20)
+                      }
+                  }
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(dp(16), 0, dp(16), dp(10))
+                  }
+                  for (name in listOf("Todos", "ESPN", "SporTV", "Premiere", "Max", "Disney+", "CazéTV", "Lutas", "Paramount+")) {
+                      val tv = TextView(this).apply {
+                          text = name
+                          textSize = 14f
+                          setPadding(dp(14), dp(8), dp(14), dp(8))
+                          setOnClickListener { chip = name; style(); renderResults() }
+                      }
+                      chips[name] = tv
+                      row.addView(tv, lp(-2, -2).apply { setMargins(0, 0, dp(8), 0) })
+                  }
+                  col.addView(HorizontalScrollView(this).apply {
+                      isHorizontalScrollBarEnabled = false
+                      addView(row)
+                  })
+                  style()
+
+                  val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  resultsBox = box
+                  col.addView(scroll(box), lp(-1, 0, 1f))
+                  et.addTextChangedListener(object : TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                      override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                      override fun afterTextChanged(s: Editable?) {
+                          query = s?.toString() ?: ""
+                          renderResults()
+                      }
+                  })
+                  renderResults()
+                  return col
+              }
+
+              private fun renderResults() {
+                  val box = resultsBox ?: return
+                  val n = Store.norm(query)
+                  val list = all.filter {
+                      (n.isEmpty() || Store.norm(it.name).contains(n)) && (chip == "Todos" || Store.category(it) == chip)
+                  }
+                  box.removeAllViews()
+                  if (list.isEmpty()) box.addView(note("Nenhum canal encontrado")) else box.addView(grid(list))
+              }
+
+              // ---------------- jogo: abrir canal ou criar lembrete ----------------
               private fun gameMenu(g: TodayItem) {
                   val ch = all.firstOrNull { Store.matches(g, it) }
                   val opts = ArrayList<String>()
                   if (ch != null) opts.add("▶ Abrir " + ch.name)
-                  if (!g.live && g.startMillis > 0) opts.add("🔔 Lembrar 10 min antes")
+                  if (!g.live && !g.finished && g.startMillis > 0) opts.add("🔔 Lembrar 10 min antes")
                   if (opts.isEmpty()) {
                       Toast.makeText(this, "Canal deste jogo não identificado", Toast.LENGTH_SHORT).show()
                       return
@@ -749,6 +1205,7 @@ jobs:
           import android.content.ClipData
           import android.content.ClipboardManager
           import android.content.Intent
+          import android.content.res.ColorStateList
           import android.content.pm.ActivityInfo
           import android.content.res.Configuration
           import android.graphics.Bitmap
@@ -766,7 +1223,7 @@ jobs:
           import android.view.WindowInsetsController
           import android.view.WindowManager
           import android.webkit.*
-          import android.widget.Button
+          import android.widget.ProgressBar
           import android.widget.EditText
           import android.widget.FrameLayout
           import android.widget.LinearLayout
@@ -777,6 +1234,7 @@ jobs:
           class PlayerActivity : Activity() {
               private lateinit var web: WebView
               private lateinit var area: FrameLayout
+              private lateinit var pb: ProgressBar
               private lateinit var bar: LinearLayout
               private lateinit var titleTv: TextView
               private lateinit var channels: List<Channel>
@@ -807,32 +1265,47 @@ jobs:
                   area = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
                   web = WebView(this)
                   area.addView(web, FrameLayout.LayoutParams(-1, -1))
+                  pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                      max = 100
+                      progressTintList = ColorStateList.valueOf(C.accent)
+                      visibility = View.GONE
+                  }
+                  area.addView(pb, FrameLayout.LayoutParams(-1, dp(3)))
                   root.addView(area, LinearLayout.LayoutParams(-1, 0, 1f))
 
                   bar = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      setBackgroundColor(Color.parseColor("#1A1A1A"))
-                  }
-                  fun btn(t: String, f: () -> Unit) = Button(this).apply {
-                      text = t
-                      minWidth = 0
-                      minimumWidth = 0
-                      setPadding(px(9), 0, px(9), 0)
-                      setOnClickListener { f() }
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(10), dp(8), dp(10), dp(10))
+                      setBackgroundColor(C.surface)
                   }
                   titleTv = TextView(this).apply {
                       setTextColor(Color.WHITE)
                       gravity = Gravity.CENTER
-                      textSize = 13f
+                      textSize = 14f
+                      maxLines = 2
+                      setPadding(0, 0, 0, dp(8))
                   }
-                  bar.addView(btn("◀") { loadChannel(index - 1) })
-                  bar.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
-                  bar.addView(btn("⟳") { web.reload() })
-                  bar.addView(btn("⛶") { setCinema(true) })
-                  bar.addView(btn("PiP") { enterPip() })
-                  bar.addView(btn("📡") { castMenu() })
-                  bar.addView(btn("▶") { loadChannel(index + 1) })
+                  bar.addView(titleTv)
+                  val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                  fun add(t: String, f: () -> Unit) = btnRow.addView(
+                      TextView(this).apply {
+                          text = t
+                          textSize = 15f
+                          gravity = Gravity.CENTER
+                          setTextColor(Color.WHITE)
+                          background = shape(C.surface2, 21)
+                          setOnClickListener { f() }
+                          press()
+                      },
+                      LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
+                  )
+                  add("◀") { loadChannel(index - 1) }
+                  add("⟳") { web.reload() }
+                  add("⛶") { setCinema(true) }
+                  add("PiP") { enterPip() }
+                  add("📡") { castMenu() }
+                  add("▶") { loadChannel(index + 1) }
+                  bar.addView(btnRow)
                   root.addView(bar, LinearLayout.LayoutParams(-1, -2))
                   setContentView(root)
 
@@ -909,6 +1382,11 @@ jobs:
                           requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                       }
 
+                      override fun onProgressChanged(v: WebView?, p: Int) {
+                          pb.progress = p
+                          pb.visibility = if (p < 100) View.VISIBLE else View.GONE
+                      }
+
                       override fun onHideCustomView() { exitFullscreen() }
                   }
 
@@ -918,7 +1396,7 @@ jobs:
 
               private fun updateTitle() {
                   val c = channels[index]
-                  val g = Store.gamesFor(c).firstOrNull()
+                  val g = Store.gamesFor(c).firstOrNull { !it.finished }
                   var t = "${index + 1} • ${c.name}"
                   if (g != null) t += "\n" + (if (g.live) "🔴 " else g.day + " " + g.time + " · ") + g.title
                   titleTv.text = t
@@ -929,6 +1407,7 @@ jobs:
                   val c = channels[index]
                   host = Uri.parse(c.url).host ?: ""
                   Store.setLast(this, index)
+                  Store.pushRecent(this, c.url)
                   lastStream = null
                   updateTitle()
                   web.loadUrl(c.url)
@@ -1168,6 +1647,80 @@ jobs:
               }
           }
           EOF
+          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Ui.kt")"
+          cat > "app/src/main/java/com/canais/tv/Ui.kt" <<'EOF'
+          package com.canais.tv
+
+          import android.content.Context
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.view.MotionEvent
+          import android.view.View
+
+          object C {
+              val bg = Color.parseColor("#0B0B10")
+              val surface = Color.parseColor("#17171F")
+              val surface2 = Color.parseColor("#22222D")
+              val accent = Color.parseColor("#E50914")
+              val accent2 = Color.parseColor("#7C4DFF")
+              val text = Color.WHITE
+              val muted = Color.parseColor("#9A9AAE")
+              val live = Color.parseColor("#FF4D4D")
+          }
+
+          fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+          fun Context.dpf(v: Int): Float = v * resources.displayMetrics.density
+
+          fun Context.shape(color: Int, radius: Int): GradientDrawable =
+              GradientDrawable().apply {
+                  setColor(color)
+                  cornerRadius = dpf(radius)
+              }
+
+          fun Context.gradient(
+              c1: Int, c2: Int, radius: Int,
+              orientation: GradientDrawable.Orientation = GradientDrawable.Orientation.TL_BR
+          ): GradientDrawable =
+              GradientDrawable(orientation, intArrayOf(c1, c2)).apply { cornerRadius = dpf(radius) }
+
+          // efeito de "afundar" ao tocar
+          fun View.press() {
+              setOnTouchListener { v, e ->
+                  when (e.action) {
+                      MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
+                      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                  }
+                  false
+              }
+          }
+
+          data class Brand(val label: String, val num: String, val c1: Int, val c2: Int, val fg: Int)
+
+          fun brandOf(name: String): Brand {
+              val n = name.lowercase()
+              val num = name.filter { it.isDigit() }
+              fun p(h: String) = Color.parseColor(h)
+              val w = Color.WHITE
+              return when {
+                  n.startsWith("espn") -> Brand("ESPN", num, p("#E4002B"), p("#6B0014"), w)
+                  n.startsWith("ufc") -> Brand("UFC", "", p("#D20A0A"), p("#2A0000"), w)
+                  n.startsWith("paramount") -> Brand("Paramount+", "", p("#0A6CFF"), p("#00206B"), w)
+                  n.startsWith("max") -> Brand("MAX", num, p("#3A28FF"), p("#0A0A55"), w)
+                  n.startsWith("combate") -> Brand("COMBATE", "", p("#FF1F2D"), p("#1A0003"), w)
+                  n.startsWith("disney") -> Brand("Disney+", num, p("#1746D6"), p("#081A5C"), w)
+                  n.startsWith("premiere") -> Brand("PREMIERE", num, p("#0E9F4A"), p("#02200E"), w)
+                  n.startsWith("sportv") -> Brand("SporTV", num, p("#26C96B"), p("#005A2B"), w)
+                  n.startsWith("caz") -> Brand("CAZÉTV", num, p("#FFD400"), p("#8A6A00"), p("#141414"))
+                  else -> Brand(name.take(8).uppercase(), "", p("#4A4A66"), p("#16161F"), w)
+              }
+          }
+          EOF
+          mkdir -p "$(dirname "app/src/main/res/drawable/ic_bg_grad.xml")"
+          cat > "app/src/main/res/drawable/ic_bg_grad.xml" <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <gradient android:startColor="#E50914" android:endColor="#7C4DFF" android:angle="315" />
+          </shape>
+          EOF
           mkdir -p "$(dirname "app/src/main/res/drawable/ic_fg.xml")"
           cat > "app/src/main/res/drawable/ic_fg.xml" <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -1178,20 +1731,30 @@ jobs:
           mkdir -p "$(dirname "app/src/main/res/mipmap-anydpi/ic_launcher.xml")"
           cat > "app/src/main/res/mipmap-anydpi/ic_launcher.xml" <<'EOF'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_bg" />
+              <background android:drawable="@drawable/ic_bg_grad" />
               <foreground android:drawable="@drawable/ic_fg" />
           </adaptive-icon>
           EOF
-          mkdir -p "$(dirname "app/src/main/res/values/colors.xml")"
-          cat > "app/src/main/res/values/colors.xml" <<'EOF'
-          <resources><color name="ic_bg">#E50914</color></resources>
+          mkdir -p "$(dirname "app/src/main/res/values-v31/styles.xml")"
+          cat > "app/src/main/res/values-v31/styles.xml" <<'EOF'
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <item name="android:statusBarColor">#0B0B10</item>
+                  <item name="android:navigationBarColor">#17171F</item>
+                  <item name="android:windowBackground">#0B0B10</item>
+                  <item name="android:windowSplashScreenBackground">#0B0B10</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">#E50914</item>
+              </style>
+          </resources>
           EOF
           mkdir -p "$(dirname "app/src/main/res/values/styles.xml")"
           cat > "app/src/main/res/values/styles.xml" <<'EOF'
           <resources>
               <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <item name="android:statusBarColor">#121212</item>
-                  <item name="android:navigationBarColor">#121212</item>
+                  <item name="android:statusBarColor">#0B0B10</item>
+                  <item name="android:navigationBarColor">#17171F</item>
+                  <item name="android:windowBackground">#0B0B10</item>
               </style>
           </resources>
           EOF
