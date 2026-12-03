@@ -42,7 +42,9 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
                   android:theme="@style/AppTheme"
-                  android:usesCleartextTraffic="false">
+                  android:usesCleartextTraffic="true">
+                  <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+                  <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -86,44 +88,72 @@ jobs:
                   "/ad.js", "/ads.js", "/pop.js", "/clickunder", "/onclick", "?adsid", "&adsid"
               )
 
+              private val domainSet = domains.toHashSet()
+              private val mediaExt = listOf(".m3u8", ".ts", ".m4s", ".mpd", ".key", ".aac", ".mp4")
+
               fun isAd(uri: Uri): Boolean {
-                  val h = uri.host?.lowercase() ?: return false
-                  if (domains.any { h == it || h.endsWith(".$it") }) return true
+                  var h = uri.host?.lowercase() ?: return false
+                  while (true) {
+                      if (domainSet.contains(h)) return true
+                      val i = h.indexOf('.')
+                      if (i < 0) break
+                      h = h.substring(i + 1)
+                  }
+                  val path = uri.path?.lowercase() ?: ""
+                  if (mediaExt.any { path.endsWith(it) }) return false
                   val u = uri.toString().lowercase()
                   return patterns.any { u.contains(it) }
               }
 
-              // Injetado na página: bloqueia pop-ups, cliques sequestrados e sobreposições de anúncio
+              // Injetado na página (leve): bloqueia pop-ups, cliques sequestrados e sobreposições de anúncio.
+              // Só olha os filhos diretos do <body> e no máximo uma vez a cada 700 ms.
               val SCRIPT = """
               (function(){
+                try { window.open = function(){ return null; }; } catch (e) {}
                 if (window.__adblock) return; window.__adblock = true;
-                window.open = function(){ return null; };
-                var css = '.ad,.ads,.adsbox,.ad-banner,.ad-container,.advert,.advertisement,[id^="ad-"],[id^="ads-"],[class^="ad-"],[class*=" ad-"],[class*="adsbygoogle"],ins.adsbygoogle,[id*="google_ads"],[class*="popup"],[class*="popunder"],[id*="popup"],[id*="banner"],[class*="banner"],iframe[src*="ads"],iframe[src*="doubleclick"],a[rel*="sponsored"]{display:none!important;visibility:hidden!important;pointer-events:none!important}';
-                var st = document.createElement('style'); st.innerHTML = css;
-                (document.head||document.documentElement).appendChild(st);
-                document.addEventListener('click', function(e){
-                  var a = e.target && e.target.closest ? e.target.closest('a') : null;
-                  if (a && a.href && (a.target === '_blank' || a.hostname !== location.hostname)) {
-                    e.preventDefault(); e.stopImmediatePropagation();
-                  }
-                }, true);
-                function clean(){
-                  var els = document.querySelectorAll('div,a,iframe,span');
-                  for (var i = 0; i < els.length; i++) {
-                    var el = els[i];
-                    var cs = getComputedStyle(el);
-                    if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
-                    var r = el.getBoundingClientRect();
-                    var big = r.width > innerWidth*0.8 && r.height > innerHeight*0.8;
-                    if (!big || el.tagName === 'IFRAME') continue;
-                    var z = parseInt(cs.zIndex) || 0;
-                    var hasVideo = el.tagName === 'VIDEO' || el.querySelector('video,iframe');
-                    var emptyTrap = el.children.length === 0 && (el.textContent||'').trim() === '' && z > 0;
-                    if (!hasVideo && (z > 1000 || emptyTrap)) el.remove();
-                  }
+                var css = '.ad,.ads,.adsbox,.ad-banner,.ad-container,.advert,.advertisement,[id^="ad-"],[id^="ads-"],[class^="ad-"],[class*=" ad-"],[class*="adsbygoogle"],ins.adsbygoogle,[id*="google_ads"],[class*="popunder"],[id*="popup"],iframe[src*="ads"],iframe[src*="doubleclick"],a[rel*="sponsored"]{display:none!important;visibility:hidden!important;pointer-events:none!important}';
+                function addCss(){
+                  var root = document.head || document.documentElement;
+                  if (!root) { setTimeout(addCss, 40); return; }
+                  var st = document.createElement('style'); st.innerHTML = css; root.appendChild(st);
                 }
-                new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});
-                setInterval(clean, 1000);
+                addCss();
+                document.addEventListener('click', function(e){
+                  try {
+                    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+                    if (a && a.href && (a.target === '_blank' || a.hostname !== location.hostname)) {
+                      e.preventDefault(); e.stopImmediatePropagation();
+                    }
+                  } catch (x) {}
+                }, true);
+                var pending = false;
+                function clean(){
+                  pending = false;
+                  try {
+                    var kids = document.body ? document.body.children : [];
+                    for (var i = 0; i < kids.length; i++) {
+                      var el = kids[i];
+                      var t = el.tagName;
+                      if (t === 'SCRIPT' || t === 'STYLE' || t === 'IFRAME' || t === 'LINK') continue;
+                      var cs = getComputedStyle(el);
+                      if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+                      var r = el.getBoundingClientRect();
+                      if (!(r.width > innerWidth * 0.8 && r.height > innerHeight * 0.8)) continue;
+                      var z = parseInt(cs.zIndex) || 0;
+                      var hasVideo = t === 'VIDEO' || el.querySelector('video,iframe');
+                      var emptyTrap = el.children.length === 0 && (el.textContent || '').trim() === '' && z > 0;
+                      if (!hasVideo && (z > 1000 || emptyTrap)) el.remove();
+                    }
+                  } catch (x) {}
+                }
+                function schedule(){ if (!pending) { pending = true; setTimeout(clean, 700); } }
+                function init(){
+                  if (!document.body) { document.addEventListener('DOMContentLoaded', init); return; }
+                  new MutationObserver(schedule).observe(document.body, { childList: true });
+                  schedule();
+                }
+                init();
+                setInterval(clean, 3000);
               })();
               """.trimIndent()
           }
@@ -518,6 +548,7 @@ jobs:
                   root.addView(bottomNav())
                   setContentView(root)
                   render()
+                  window.decorView.post { Warm.init(applicationContext) }
               }
 
               // ---------------- estrutura: topo, navegação, troca de abas ----------------
@@ -1212,6 +1243,8 @@ jobs:
           import android.graphics.Color
           import android.net.Uri
           import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
           import android.os.Message
           import android.provider.Settings
           import android.text.InputType
@@ -1244,6 +1277,17 @@ jobs:
               private var cinema = false
               private var skipPip = false
               @Volatile private var lastStream: String? = null
+              private val handler = Handler(Looper.getMainLooper())
+              private val blockedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
+              private val failedLog = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+              private fun note(q: java.util.concurrent.ConcurrentLinkedQueue<String>, s: String) {
+                  q.add(s)
+                  while (q.size > 8) q.poll()
+              }
+              private lateinit var loadingView: LinearLayout
+              private lateinit var loadLabel: TextView
+              private val hideLoading = Runnable { loadingView.visibility = View.GONE }
               private var customView: View? = null
               private var customCb: WebChromeClient.CustomViewCallback? = null
 
@@ -1265,6 +1309,28 @@ jobs:
                   area = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
                   web = WebView(this)
                   area.addView(web, FrameLayout.LayoutParams(-1, -1))
+                  // tela de carregamento com as cores do canal (some quando o vídeo é detectado)
+                  loadingView = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                  }
+                  loadLabel = TextView(this).apply {
+                      setTextColor(Color.WHITE)
+                      textSize = 30f
+                      typeface = android.graphics.Typeface.DEFAULT_BOLD
+                      gravity = Gravity.CENTER
+                  }
+                  loadingView.addView(loadLabel)
+                  loadingView.addView(ProgressBar(this).apply {
+                      indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+                  }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { topMargin = dp(18) })
+                  loadingView.addView(TextView(this).apply {
+                      text = "Carregando transmissão…"
+                      setTextColor(Color.parseColor("#CCFFFFFF"))
+                      textSize = 13f
+                      setPadding(0, dp(12), 0, 0)
+                  })
+                  area.addView(loadingView, FrameLayout.LayoutParams(-1, -1))
                   pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                       max = 100
                       progressTintList = ColorStateList.valueOf(C.accent)
@@ -1313,6 +1379,7 @@ jobs:
                       setAcceptCookie(true)
                       setAcceptThirdPartyCookies(web, true)
                   }
+                  web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                   web.settings.apply {
                       javaScriptEnabled = true
                       domStorageEnabled = true
@@ -1321,6 +1388,13 @@ jobs:
                       setSupportMultipleWindows(false)
                       loadWithOverviewMode = true
                       useWideViewPort = true
+                      cacheMode = WebSettings.LOAD_DEFAULT
+                      mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                      setGeolocationEnabled(false)
+                      allowFileAccess = false
+                      allowContentAccess = false
+                      setSupportZoom(false)
+                      builtInZoomControls = false
                       userAgentString = userAgentString.replace("; wv", "")
                   }
                   web.setDownloadListener { _, _, _, _, _ -> } // bloqueia downloads automáticos de anúncios
@@ -1329,7 +1403,10 @@ jobs:
                       override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                           val u = r.url
                           if (u.scheme != "http" && u.scheme != "https") return true // intent://, market://, etc.
-                          if (adOn && AdBlock.isAd(u)) return true
+                          if (adOn && AdBlock.isAd(u)) {
+                              note(blockedLog, u.toString().take(100))
+                              return true
+                          }
                           if (r.isForMainFrame) {
                               val h = u.host ?: return true
                               return !(h == host || h.endsWith(".$host"))
@@ -1338,11 +1415,19 @@ jobs:
                       }
 
                       override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                          if (adOn && AdBlock.isAd(r.url))
+                          if (adOn && AdBlock.isAd(r.url)) {
+                              note(blockedLog, r.url.toString().take(100))
                               return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                          }
                           // captura o link m3u8 do vídeo para enviar à TV
                           val us = r.url.toString()
-                          if (us.contains(".m3u8", ignoreCase = true)) lastStream = us
+                          if (us.contains(".m3u8", ignoreCase = true)) {
+                              lastStream = us
+                              runOnUiThread {
+                                  handler.removeCallbacks(hideLoading)
+                                  loadingView.visibility = View.GONE
+                              }
+                          }
                           return null
                       }
 
@@ -1352,11 +1437,19 @@ jobs:
 
                       override fun onPageFinished(v: WebView, u: String?) {
                           if (adOn) v.evaluateJavascript(AdBlock.SCRIPT, null)
+                          handler.removeCallbacks(hideLoading)
+                          handler.postDelayed(hideLoading, 2500)
+                      }
+
+                      override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) {
+                          if (e.statusCode >= 400) note(failedLog, "HTTP " + e.statusCode + " · " + r.url.toString().take(100))
                       }
 
                       // Sem internet ou canal fora do ar: tela com botão para tentar de novo
                       override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+                          note(failedLog, "erro " + e.description + " · " + r.url.toString().take(100))
                           if (!r.isForMainFrame) return
+                          loadingView.visibility = View.GONE
                           val u = channels[index].url
                           val html = "<html><body style='background:#000;color:#fff;font-family:sans-serif;" +
                               "text-align:center;padding-top:30vh'><h2>Sem conexão com o canal</h2><p>" +
@@ -1375,6 +1468,7 @@ jobs:
                       override fun onShowCustomView(view: View, cb: CustomViewCallback) {
                           if (customView != null) { cb.onCustomViewHidden(); return }
                           customView = view; customCb = cb
+                          loadingView.visibility = View.GONE
                           area.addView(view, FrameLayout.LayoutParams(-1, -1))
                           web.visibility = View.GONE
                           bar.visibility = View.GONE
@@ -1410,6 +1504,12 @@ jobs:
                   Store.pushRecent(this, c.url)
                   lastStream = null
                   updateTitle()
+                  val b = brandOf(c.name)
+                  loadingView.background = gradient(b.c1, b.c2, 0)
+                  loadLabel.text = (b.label + " " + b.num).trim()
+                  loadingView.visibility = View.VISIBLE
+                  handler.removeCallbacks(hideLoading)
+                  handler.postDelayed(hideLoading, 20000)
                   web.loadUrl(c.url)
               }
 
@@ -1462,7 +1562,8 @@ jobs:
                       "📡 Roku: enviar o vídeo (m3u8)",
                       "📋 Copiar link m3u8",
                       "📺 Samsung / Chromecast: espelhar tela",
-                      "⚙ Roku: informar o IP"
+                      "⚙ Roku: informar o IP",
+                      "🐞 Diagnóstico do carregamento"
                   )
                   AlertDialog.Builder(this)
                       .setTitle("Transmitir para a TV")
@@ -1471,9 +1572,26 @@ jobs:
                               0 -> sendToRoku()
                               1 -> copyStream()
                               2 -> mirrorDialog()
-                              else -> askIp(lastStream)
+                              3 -> askIp(lastStream)
+                              else -> diag()
                           }
                       }
+                      .show()
+              }
+
+              private fun diag() {
+                  val t = "Link m3u8: " + (lastStream ?: "não detectado") +
+                      "\n\nBloqueado pelo AdBlock:\n" + blockedLog.joinToString("\n").ifEmpty { "nada" } +
+                      "\n\nFalhas:\n" + failedLog.joinToString("\n").ifEmpty { "nada" }
+                  AlertDialog.Builder(this)
+                      .setTitle("Diagnóstico")
+                      .setMessage(t)
+                      .setPositiveButton("Copiar") { _, _ ->
+                          (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                              .setPrimaryClip(ClipData.newPlainText("diagnostico", t))
+                          toast("Copiado ✔")
+                      }
+                      .setNegativeButton("Fechar", null)
                       .show()
               }
 
@@ -1585,6 +1703,7 @@ jobs:
               }
               override fun onResume() { super.onResume(); skipPip = false; web.onResume() }
               override fun onDestroy() {
+                  handler.removeCallbacksAndMessages(null)
                   (web.parent as? ViewGroup)?.removeView(web)
                   web.destroy()
                   super.onDestroy()
@@ -1712,6 +1831,28 @@ jobs:
                   n.startsWith("sportv") -> Brand("SporTV", num, p("#26C96B"), p("#005A2B"), w)
                   n.startsWith("caz") -> Brand("CAZÉTV", num, p("#FFD400"), p("#8A6A00"), p("#141414"))
                   else -> Brand(name.take(8).uppercase(), "", p("#4A4A66"), p("#16161F"), w)
+              }
+          }
+          EOF
+          mkdir -p "$(dirname "app/src/main/java/com/canais/tv/Warm.kt")"
+          cat > "app/src/main/java/com/canais/tv/Warm.kt" <<'EOF'
+          package com.canais.tv
+
+          import android.content.Context
+          import android.webkit.WebView
+
+          // Mantém um WebView vazio vivo: o motor do navegador já fica carregado quando você abre um canal
+          object Warm {
+              private var wv: WebView? = null
+
+              fun init(ctx: Context) {
+                  if (wv != null) return
+                  try {
+                      wv = WebView(ctx).apply {
+                          settings.javaScriptEnabled = true
+                          loadUrl("about:blank")
+                      }
+                  } catch (e: Exception) { }
               }
           }
           EOF
